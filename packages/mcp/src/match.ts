@@ -138,21 +138,41 @@ export function techSlugs(stack: readonly string[] | undefined): string[] {
   return [...slugs].sort();
 }
 
-/** The technologies a card is written for, from its id: `auth/nextjs-postgres` -> nextjs, postgres. */
+/**
+ * The technologies a card is written for, from its id, named like `techSlugs`
+ * names a project's stack: `auth/nextjs-postgres` -> nextjs, postgres, and
+ * `outbound-http/node` -> nodejs.
+ */
 export function cardTechs(id: string): string[] {
   const stack = id.split('/')[1] ?? '';
-  return stack === 'any' ? [] : stack.split('-').filter(Boolean);
+  return stack === 'any' ? [] : stack.split('-').filter(Boolean).map(techSlug);
+}
+
+/** Frameworks that run on Node.js: a project using one also has `nodejs`. */
+const RUNS_ON_NODE: ReadonlySet<string> = new Set([
+  'nextjs',
+  'express',
+  'fastify',
+  'nestjs',
+  'koa',
+]);
+
+/** A project's technologies plus the ones they imply (Express implies Node.js). */
+function projectTechs(stack: readonly string[]): Set<string> {
+  const have = new Set(stack);
+  if (stack.some((tech) => RUNS_ON_NODE.has(tech))) have.add('nodejs');
+  return have;
 }
 
 /** True when the project's stack has every technology the card is written for. */
 export function stackFits(id: string, stack: readonly string[]): boolean {
-  const have = new Set(stack);
+  const have = projectTechs(stack);
   return cardTechs(id).every((tech) => have.has(tech));
 }
 
 /** How many of the card's technologies the project has. */
 export function stackOverlap(id: string, stack: readonly string[]): number {
-  const have = new Set(stack);
+  const have = projectTechs(stack);
   return cardTechs(id).filter((tech) => have.has(tech)).length;
 }
 

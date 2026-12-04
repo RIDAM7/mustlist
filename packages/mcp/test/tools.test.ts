@@ -28,6 +28,18 @@ describe('matching', () => {
     expect(stackFits('auth/nextjs-postgres', ['nextjs'])).toBe(false);
   });
 
+  it('matches "node" cards, and counts Node frameworks as Node.js', () => {
+    // A card id says `node`; agents' stacks are normalised to `nodejs`.
+    expect(stackFits('outbound-http/node', techSlugs(['node']))).toBe(true);
+    expect(stackFits('db-migrations/node-postgres', techSlugs(['node-postgres']))).toBe(true);
+    expect(stackFits('db-migrations/node-postgres', techSlugs(['Node.js', 'pg']))).toBe(true);
+    // Express and Next.js run on Node, so their projects fit Node cards too.
+    expect(stackFits('db-migrations/node-postgres', techSlugs(['express', 'pg']))).toBe(true);
+    expect(stackFits('outbound-http/node', techSlugs(['next']))).toBe(true);
+    expect(stackFits('db-migrations/node-postgres', techSlugs(['express']))).toBe(false);
+    expect(stackFits('outbound-http/node', techSlugs(['django']))).toBe(false);
+  });
+
   it('maps feature words to topics, as whole words', () => {
     expect(topicsForFeature('login', library.topics)[0]).toBe('auth');
     expect(topicsForFeature('Stripe webhooks', library.topics)[0]).toBe('payments-webhooks');
@@ -38,9 +50,20 @@ describe('matching', () => {
 });
 
 describe('search_cards', () => {
-  it('finds the auth card for "login", without weak matches', () => {
-    const { results } = searchCards(library, { query: 'login' });
-    expect(results.map((r) => r.id)).toEqual(['auth/nextjs-postgres']);
+  it('finds the auth card first for "login", without weak matches', () => {
+    const ids = searchCards(library, { query: 'login' }).results.map((r) => r.id);
+    expect(ids[0]).toBe('auth/nextjs-postgres');
+    // Weak matches (cards that only share a word like "postgres") are dropped, so
+    // every result is about signing in. An exact list would break as cards are
+    // added: BM25 rescales every score when the library grows.
+    for (const id of ids) {
+      expect(JSON.stringify(library.get(id)).toLowerCase(), id).toMatch(
+        /\blog ?in\b|\bsign[- ]in\b/,
+      );
+    }
+    for (const unrelated of ['caching/nextjs-postgres', 'file-uploads/nextjs-s3']) {
+      expect(ids).not.toContain(unrelated);
+    }
     const stripe = searchCards(library, { query: 'stripe webhooks' }).results.map((r) => r.id);
     expect(stripe).toEqual(['payments-webhooks/nextjs-postgres']);
   });
