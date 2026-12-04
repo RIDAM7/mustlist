@@ -29,10 +29,12 @@ export function libraryUrl(siteUrl: string, path = ''): string {
 export const TECHNOLOGY_NAMES: Readonly<Record<string, string>> = {
   any: 'Any stack',
   django: 'Django',
+  drizzle: 'Drizzle',
   express: 'Express',
   mongodb: 'MongoDB',
   mysql: 'MySQL',
   nextjs: 'Next.js',
+  node: 'Node.js',
   nodejs: 'Node.js',
   postgres: 'Postgres',
   prisma: 'Prisma',
@@ -41,6 +43,7 @@ export const TECHNOLOGY_NAMES: Readonly<Record<string, string>> = {
   s3: 'S3',
   sqlite: 'SQLite',
   typescript: 'TypeScript',
+  undici: 'undici',
 };
 
 const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);

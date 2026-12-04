@@ -41,7 +41,66 @@ const TOPICS: Record<string, { name: string; line: string; lead?: string }> = {
     line: 'Serverless functions without running out of connections.',
     lead: 'One pool per instance, a pooler in front of Postgres, migrations on a direct connection.',
   },
-  'multi-tenancy': { name: 'Multi-tenancy', line: 'Tenant isolation in one database.' },
+  'multi-tenancy': {
+    name: 'Multi-tenancy',
+    line: 'Tenant isolation in one database.',
+    lead: 'The tenant from the session only, tenant_id on every table, and row-level security as a backstop.',
+  },
+  'roles-permissions': {
+    name: 'Roles and permissions',
+    line: 'RBAC that takes effect at once and cannot be escalated.',
+    lead: 'Permissions read on every request, no granting what you do not hold, and an audit of every change.',
+  },
+  'inventory-stock': {
+    name: 'Inventory stock',
+    line: 'Stock levels that stay right under concurrent orders.',
+    lead: 'A movement ledger, guarded balance updates and reversals instead of edits.',
+  },
+  'document-numbering': {
+    name: 'Document numbering',
+    line: 'Gapless invoice and order numbers per tenant.',
+    lead: 'A counter claimed last in the document’s transaction, so a rollback returns the number.',
+  },
+  'invoice-totals': {
+    name: 'Invoice totals and tax',
+    line: 'Money, tax and rounding computed on the server.',
+    lead: 'Totals recomputed from stored prices, decimal money and one rounding rule.',
+  },
+  'dates-and-timezones': {
+    name: 'Dates and time zones',
+    line: 'Business days, “today” and reports in the right zone.',
+    lead: 'Calendar days as dates, moments as timestamptz and one named business time zone.',
+  },
+  'oauth-login': {
+    name: 'OAuth sign-in',
+    line: 'Sign in with Google, GitHub or Discord, done safely.',
+    lead: 'State, PKCE and a server-side session, with accounts linked only by verified email.',
+  },
+  'ssrf-safe-fetch': {
+    name: 'SSRF-safe fetch',
+    line: 'Fetch URLs that users typed without reaching your network.',
+    lead: 'Every resolved address checked at connect time, redirects re-checked, size and time capped.',
+  },
+  'scheduled-jobs': {
+    name: 'Scheduled jobs',
+    line: 'Cron that runs once per slot, never twice, never silently skipped.',
+    lead: 'One trigger, a unique claim per slot and an alert when a slot has no successful run.',
+  },
+  'graceful-shutdown': {
+    name: 'Graceful shutdown',
+    line: 'Deploys that drop no requests or jobs.',
+    lead: 'SIGTERM handled once, connections drained, and liveness kept apart from readiness.',
+  },
+  'outbound-http': {
+    name: 'Outbound HTTP calls',
+    line: 'Timeouts, retries and idempotency for third-party APIs.',
+    lead: 'A deadline on every call, backoff with jitter and Retry-After, never inside a transaction.',
+  },
+  'db-migrations': {
+    name: 'Database migrations',
+    line: 'Schema changes once per release, with no downtime.',
+    lead: 'Versioned SQL applied from a release step under a lock, in expand, backfill and contract steps.',
+  },
   'transactional-email': {
     name: 'Transactional email',
     line: 'Verification, reset and receipts.',
