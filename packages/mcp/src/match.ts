@@ -100,6 +100,9 @@ const TECH_ALIASES: Readonly<Record<string, string>> = {
   '@prisma/client': 'prisma',
   django: 'django',
   react: 'react',
+  astro: 'astro',
+  'discord.js': 'discordjs',
+  discordjs: 'discordjs',
 };
 
 /** A dependency name -> its technology slug, only for packages we know: `pg` -> `postgres`. */
@@ -152,6 +155,8 @@ export function cardTechs(id: string): string[] {
 const RUNS_ON_NODE: ReadonlySet<string> = new Set([
   'nextjs',
   'express',
+  'astro',
+  'discordjs',
   'fastify',
   'nestjs',
   'koa',

@@ -38,6 +38,9 @@ describe('matching', () => {
     expect(stackFits('outbound-http/node', techSlugs(['next']))).toBe(true);
     expect(stackFits('db-migrations/node-postgres', techSlugs(['express']))).toBe(false);
     expect(stackFits('outbound-http/node', techSlugs(['django']))).toBe(false);
+    // "discord.js" with a dot is how people write it; the card id says discordjs.
+    expect(stackFits('slash-commands/discordjs', techSlugs(['discord.js']))).toBe(true);
+    expect(stackFits('outbound-http/node', techSlugs(['discord.js']))).toBe(true);
   });
 
   it('maps feature words to topics, as whole words', () => {
