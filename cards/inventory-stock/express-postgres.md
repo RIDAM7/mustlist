@@ -338,7 +338,6 @@ The costs are rows and lock waits, not services. The ledger grows by one row per
 
 ## Notes for reviewers
 
-- The docs domain expressjs.com is not on the allowlist yet.
 - `numeric()` returning a string in Drizzle is confirmed in the drizzle-orm source (pg-core numeric column), not stated on the docs page; `mode: 'number'` appears in the docs.
 - pg returning numeric as a string is confirmed from the pg-types parser list (no parser for OID 1700); the README only states it for int8.
 - The 3.7 million rows a year figure is arithmetic (10,000 × 365), not a benchmark.

@@ -96,6 +96,81 @@ const TOPICS: Record<string, { name: string; line: string; lead?: string }> = {
     line: 'Timeouts, retries and idempotency for third-party APIs.',
     lead: 'A deadline on every call, backoff with jitter and Retry-After, never inside a transaction.',
   },
+  'approval-workflow': {
+    name: 'Approval workflows',
+    line: 'Request, decide once, notify: leave, expenses, refunds, moderation.',
+    lead: 'A guarded status change so one decision wins, and an append-only history of who decided.',
+  },
+  'in-app-notifications': {
+    name: 'In-app notifications',
+    line: 'The bell icon: unread counts that never lose a notification.',
+    lead: 'One row per recipient, written in the change’s own transaction, with retention and preferences.',
+  },
+  'team-invites': {
+    name: 'Team invites',
+    line: 'Invite links that are single-use and can’t escalate roles.',
+    lead: 'Hashed, expiring tokens, accepted in one transaction, into roles the inviter may grant.',
+  },
+  'plan-limits': {
+    name: 'Plan limits',
+    line: 'Seat and usage caps that hold under concurrency and failed payments.',
+    lead: 'One entitlements module, caps checked inside the write, and downgrades that never lock data.',
+  },
+  'database-backups': {
+    name: 'Database backups',
+    line: 'Backups that actually restore, plus per-tenant export.',
+    lead: 'Provider point-in-time recovery plus encrypted off-site dumps and a scheduled restore drill.',
+  },
+  'pdf-generation': {
+    name: 'PDF generation',
+    line: 'Invoices and reports as PDFs, with fonts, pages and access control.',
+    lead: 'Errors that return a 500 instead of hanging, embedded fonts, own pagination and private links.',
+  },
+  'technical-seo': {
+    name: 'Technical SEO',
+    line: 'Metadata, canonicals, robots, sitemaps and structured data.',
+    lead: 'One source of metadata, sitemaps that never cache an empty list, and checks that fail the build.',
+  },
+  'contact-form': {
+    name: 'Contact forms',
+    line: 'Lead forms that store first, stop spam and keep little personal data.',
+    lead: 'Saved before any email, silent spam traps, hashed IPs and an auto-reply that relays nothing.',
+  },
+  'web-analytics': {
+    name: 'Web analytics',
+    line: 'Page views and conversions without hurting speed or consent.',
+    lead: 'Cookieless counts first, GA4 only when needed, with region-aware consent defaults.',
+  },
+  'websocket-rooms': {
+    name: 'WebSocket rooms',
+    line: 'Realtime rooms with auth, heartbeats and more than one server.',
+    lead: 'Origin and auth checks on connect, heartbeats, fan-out across instances and replay after reconnects.',
+  },
+  'slash-commands': {
+    name: 'Discord slash commands',
+    line: 'Bot commands, buttons and modals that answer in time and check who asked.',
+    lead: 'Defer within three seconds, deploy commands from a script, and authorize the real user server-side.',
+  },
+  'wallet-balance': {
+    name: 'Wallet balances',
+    line: 'Credits, coins and points that can’t be double-spent.',
+    lead: 'A guarded debit and a ledger entry in one transaction, with amounts from the server, not the client.',
+  },
+  'capacity-booking': {
+    name: 'Capacity booking',
+    line: 'Limited slots and waitlists without overbooking.',
+    lead: 'One conditional claim per place, a unique registration per user, and holds that are released.',
+  },
+  'env-validation': {
+    name: 'Environment validation',
+    line: 'Config and secrets checked at startup, never shipped to the browser.',
+    lead: 'One schema per process, parsed before anything runs, with no silent defaults for secrets.',
+  },
+  'llm-provider-fallback': {
+    name: 'LLM provider fallback',
+    line: 'Several LLM APIs within their rate limits, with validated output.',
+    lead: 'Shared quota counters, failover only on provider errors, and replies checked against a schema.',
+  },
   'db-migrations': {
     name: 'Database migrations',
     line: 'Schema changes once per release, with no downtime.',

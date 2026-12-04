@@ -304,7 +304,6 @@ Numbering costs one small row per series and one extra statement per finalised d
 
 ## Notes for reviewers
 
-- The docs domain expressjs.com is not on the allowlist yet.
 - CGST Rule 46(b) wording was checked on the CBIC tax information portal; the April-to-March financial year behind the `2026-27` example was not checked against an official source.
 - Article 226(2) wording was checked in the European Commission's 2011 explanatory notes (which also allow series per branch or type of supply), not on EUR-Lex. Whether a member state requires gapless numbering is national law and was not checked.
 - The Drizzle note that `db` inside a transaction callback runs outside the transaction is inferred from how pooled connections work; the Drizzle docs do not state it.

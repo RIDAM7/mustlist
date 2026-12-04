@@ -335,4 +335,3 @@ Provider sign-in is free; the cost is session storage and a few provider calls p
 - Using openid-client with GitHub (no discovery document; a manual `Configuration`) was not tested.
 - passport-oauth2's `state`, `pkce` and per-call `callbackURL` behaviour is confirmed from its source, not from passportjs.org.
 - The 10-second exchange timeout and the 15-minute JWT lifetime are judgment calls, not sourced limits.
-- Version `docs` links rely on allowlist entries for expressjs.com, passportjs.org and github.com/panva/openid-client; confirm they are the projects' official docs.

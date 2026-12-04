@@ -332,4 +332,3 @@ Database-backed roles cost one indexed query per request and storage for audit r
 - The OWASP Authorization Cheat Sheet prefers ABAC/ReBAC over RBAC for applications; this card keeps RBAC as the default for tenant roles and adds record scoping. Worth a reviewer's view.
 - "Deny wins" precedence for user overrides is not prescribed here; the card only requires one resolver.
 - The NIST RBAC project page is marked archived.
-- expressjs.com is not on the official docs allowlist (homepage https://expressjs.com).

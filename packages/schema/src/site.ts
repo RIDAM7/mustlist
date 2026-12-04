@@ -28,14 +28,19 @@ export function libraryUrl(siteUrl: string, path = ''): string {
 /** Display names for technology slugs. Unknown slugs are capitalised. */
 export const TECHNOLOGY_NAMES: Readonly<Record<string, string>> = {
   any: 'Any stack',
+  astro: 'Astro',
+  discordjs: 'discord.js',
   django: 'Django',
   drizzle: 'Drizzle',
   express: 'Express',
+  'google-analytics': 'Google Analytics',
   mongodb: 'MongoDB',
+  mongoose: 'Mongoose',
   mysql: 'MySQL',
   nextjs: 'Next.js',
   node: 'Node.js',
   nodejs: 'Node.js',
+  pdfkit: 'PDFKit',
   postgres: 'Postgres',
   prisma: 'Prisma',
   react: 'React',
@@ -44,6 +49,8 @@ export const TECHNOLOGY_NAMES: Readonly<Record<string, string>> = {
   sqlite: 'SQLite',
   typescript: 'TypeScript',
   undici: 'undici',
+  vercel: 'Vercel',
+  ws: 'ws',
 };
 
 const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);

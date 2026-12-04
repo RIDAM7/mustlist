@@ -341,4 +341,3 @@ Shared tables cost one database however many tenants sign up, and RLS adds littl
 - `.enableRLS()` (0.36+) and its v1 replacement `pgTable.withRLS` come from the 0.36.0 release notes and the current (v1) docs; v1 was still a release candidate on npm (latest 0.45.4).
 - The claim that `db.transaction()` uses one pooled client comes from drizzle-orm 0.45.2 source (`node-postgres/session.ts`), not from the docs.
 - After a transaction-local `set_config` ends, `current_setting` on that session may return an empty string instead of raising an error; either way the `::uuid` cast fails closed. Not in the docs; confirm on the target Postgres version.
-- expressjs.com is not on the official docs allowlist (homepage https://expressjs.com).
