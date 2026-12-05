@@ -5,15 +5,15 @@ topic: plan-limits
 stack: [express, postgres, drizzle, typescript]
 summary: >-
   One entitlements module holds every plan limit, fed by subscription rows
-  synced from payment webhooks: no row means Free, and a lapse drops to Free
-  limits after a grace period, keeping all data. Check each cap inside the
+  synced from payment webhooks: no row means Free, and by default a lapse drops to
+  Free limits after a grace period, keeping all data. Check each cap inside the
   write's transaction, not before it.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [saas, b2b-saas, subscription-apps, public-api]
@@ -207,7 +207,7 @@ verify:
   - id: lapse-after-grace
     lens: data
     type: unit
-    check: Past due for 6 days keeps paid limits; at 8 days Free limits apply, with no rows deleted and existing records still readable and editable.
+    check: With the default 7-day grace, past due for 6 days keeps paid limits; at 8 days Free limits apply, with no rows deleted and existing records still readable and editable.
   - id: month-boundary-zone
     lens: data
     type: integration
@@ -255,6 +255,7 @@ sources:
   - { title: PostgreSQL Date/Time Functions (date_trunc with a time zone), url: "https://www.postgresql.org/docs/current/functions-datetime.html" }
   - { title: Drizzle ORM Insert (onConflictDoUpdate), url: "https://orm.drizzle.team/docs/insert" }
   - { title: Drizzle ORM Transactions, url: "https://orm.drizzle.team/docs/transactions" }
+  - { title: "drizzle-orm 0.45.2 source: pg select builder .for() locking clause", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.2/drizzle-orm/src/pg-core/query-builders/select.ts" }
   - { title: Stripe - How subscriptions work (statuses), url: "https://docs.stripe.com/billing/subscriptions/overview" }
   - { title: Stripe - Using webhooks with subscriptions, url: "https://docs.stripe.com/billing/subscriptions/webhooks" }
   - { title: Stripe - Webhooks (event ordering and duplicates), url: "https://docs.stripe.com/webhooks" }
@@ -326,11 +327,3 @@ Caps protect margins on what each account costs you: storage, email, file proces
 - Answering caps with 429, which clients and SDKs retry automatically.
 - Caching entitlements in the session, so an upgrade or downgrade applies only after the next sign-in.
 - Matching webhook events to accounts by the customer's email instead of the stored provider customer or subscription id.
-
-## Notes for reviewers
-
-- The field apps answer caps with 402. The card defaults to 403 with a problem type because RFC 9110 reserves 402 for future use and MDN calls it nonstandard; either works if clients branch on the problem `type`.
-- The 7-day grace, the small allowance and "drop to Free, never read-only" come from the maintainer's apps, not from a standard.
-- `.for('update')` on drizzle's select builder is not in the drizzle docs; the roles-permissions card confirmed it in drizzle-orm 0.45.2 source.
-- Mapping Stripe's `incomplete`, `incomplete_expired`, `unpaid` and `paused`, and Razorpay's `halted`, to Free is a judgment from the providers' status descriptions (Stripe says to revoke access when `unpaid`).
-- Razorpay's states page does not say how many retries run before `halted`.

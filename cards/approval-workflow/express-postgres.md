@@ -8,12 +8,12 @@ summary: >-
   one UPDATE … WHERE status = 'pending' RETURNING: the first reviewer wins, the
   next gets 409. No self-approval; log each transition append-only and notify
   in the same transaction.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [b2b-saas, internal-tool, hr-app, e-commerce, marketplace, web-app]
@@ -78,7 +78,7 @@ checklist:
     lens: security
     level: must
     text: "Make email action links open a page: GET only shows the request, and the decision needs a POST from that page that re-checks state and permission."
-    why: "RFC 9110 lets automated clients follow safe (GET) links, so a GET that decides can fire without the reviewer."
+    why: "RFC 9110 bars unsafe actions on GET because automated processes fetch links (pre-fetching, link checks), so a deciding GET can fire unseen."
   - id: link-tokens
     lens: security
     level: must
@@ -187,7 +187,7 @@ versions:
   - package: drizzle-orm
     range: ">=0.45.0 <1.0.0"
     notes:
-      - "The schema API documents CHECK, unique and partial indexes but no exclusion constraints: add btree_gist and EXCLUDE in a custom migration (`drizzle-kit generate --custom`)."
+      - "The pg-core schema API has no exclusion constraint: add btree_gist and EXCLUDE in a custom migration (`drizzle-kit generate --custom`)."
       - "`.update(…).set(…).where(and(eq(t.id, id), eq(t.status, 'pending'))).returning()` returns an empty array when another reviewer decided first."
     docs: https://orm.drizzle.team/docs/kit-custom-migrations
   - package: express
@@ -229,7 +229,7 @@ verify:
   - id: email-get-safe
     lens: security
     type: e2e
-    check: Fetching an email action link with GET, as a link scanner would, changes nothing; the decision happens only after the POST from the page.
+    check: Fetching an email action link with GET, as an automated client would, changes nothing; the decision happens only after the POST from the page.
   - id: link-token-rules
     lens: security
     type: integration
@@ -250,17 +250,19 @@ verify:
 sources:
   - { title: "OWASP ASVS 5.0, V2 Validation and Business Logic (2.3.3-2.3.5)", url: "https://github.com/OWASP/ASVS/blob/master/5.0/en/0x11-V2-Validation-and-Business-Logic.md" }
   - { title: OWASP Authorization Cheat Sheet, url: "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" }
-  - { title: "OWASP Forgot Password Cheat Sheet (single-use, expiring URL tokens)", url: "https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html" }
+  - { title: "OWASP Forgot Password Cheat Sheet (single-use, expiring URL tokens; no-referrer on the token page)", url: "https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html" }
   - { title: "RFC 9110, Section 9.2.1: Safe Methods", url: "https://www.rfc-editor.org/rfc/rfc9110#section-9.2.1" }
   - { title: "RFC 9110, Section 15.5.10: 409 Conflict", url: "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.10" }
   - { title: PostgreSQL Constraints (exclusion constraints), url: "https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION" }
   - { title: PostgreSQL Range Types (constraints on ranges), url: "https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT" }
   - { title: "PostgreSQL CREATE TABLE (EXCLUDE … WHERE, WITHOUT OVERLAPS)", url: "https://www.postgresql.org/docs/current/sql-createtable.html" }
   - { title: PostgreSQL btree_gist, url: "https://www.postgresql.org/docs/current/btree-gist.html" }
+  - { title: "PostgreSQL 18.7 source: daterange constructors set no provolatile, so default to immutable", url: "https://github.com/postgres/postgres/blob/REL_18_7/src/include/catalog/pg_proc.dat" }
   - { title: PostgreSQL Transaction Isolation (Read Committed re-check), url: "https://www.postgresql.org/docs/current/transaction-iso.html" }
   - { title: PostgreSQL Error Codes, url: "https://www.postgresql.org/docs/current/errcodes-appendix.html" }
   - { title: PostgreSQL 18 release notes (temporal constraints), url: "https://www.postgresql.org/docs/release/18.0/" }
   - { title: Drizzle ORM Indexes and Constraints, url: "https://orm.drizzle.team/docs/indexes-constraints" }
+  - { title: "drizzle-orm 0.45.4 source: pg-core table extra config (no exclusion constraint)", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/pg-core/table.ts" }
   - { title: Drizzle Kit custom migrations, url: "https://orm.drizzle.team/docs/kit-custom-migrations" }
   - { title: Drizzle ORM Update (returning), url: "https://orm.drizzle.team/docs/update" }
   - { title: Drizzle ORM Transactions, url: "https://orm.drizzle.team/docs/transactions" }
@@ -276,7 +278,7 @@ An approval is a small state machine whose failures come from concurrency: two r
 
 ### Security
 
-Authorize each decision on the server: load the request by tenant and id (404 on a miss), require the approve permission for its team, and refuse the requester (403). ASVS 5.0 (2.3.5) asks for multi-user approval of high-value flows, so route a sole approver's own requests to a backup or the owner. Email links are a second way in. RFC 9110 lets automated clients follow any GET link, so the link only opens a page, and the decision is a POST from it. Store link tokens as hashes with request, reviewer, expires_at, used_at and revoked_at, so each works once and can be withdrawn, and send `Referrer-Policy: no-referrer` on that page. Never take `status`, `decided_by` or the approver from the request body. Record the real actor on every transition, including support staff acting for someone else.
+Authorize each decision on the server: load the request by tenant and id (404 on a miss), require the approve permission for its team, and refuse the requester (403). ASVS 5.0 (2.3.5) asks for multi-user approval of high-value flows, so route a sole approver's own requests to a backup or the owner. Email links are a second way in. RFC 9110 bars unsafe actions on GET, since automated processes fetch links: the link only opens a page, and the decision is a POST from it. Store link tokens as hashes with request, reviewer, expires_at, used_at and revoked_at, so each works once and can be withdrawn, and send `Referrer-Policy: no-referrer` on that page, per OWASP's reset-page advice. Never take `status`, `decided_by` or the approver from the request body. Record the real actor on every transition, including support staff acting for others.
 
 ### Performance & latency
 
@@ -325,7 +327,7 @@ Store days as `date` and compute working days from them and a holidays table on 
 
 ### Cost
 
-Costs are mostly storage: one small history row per transition, plus notification rows. Archive old history by year instead of deleting it, because disputes need it. Reminders and escalation are one scheduled query over the partial pending index. A workflow engine adds hosting or per-execution fees. A disputed approval that nobody can trace costs more support time than every history row.
+Costs are mostly storage: one small history row per transition, plus notification rows. Archive old history by year instead of deleting it, because disputes need it. Reminders and escalation are one scheduled query over the partial pending index. A workflow engine adds hosting or per-execution fees.
 
 ## Common mistakes
 
@@ -334,11 +336,3 @@ Costs are mostly storage: one small history row per transition, plus notificatio
 - Treating the end date as inclusive in one check and exclusive in another (a bare `daterange(a, b)` is `[)`), so a one-day request overlaps nothing or blocks the next day.
 - Notifying everyone who holds the approve permission instead of the assigned approvers, so reviewers learn to ignore the alerts.
 - Deleting rejected or cancelled requests, which erases the record the next dispute needs.
-
-## Notes for reviewers
-
-- "Drizzle can't declare exclusion constraints" rests on the indexes-and-constraints docs listing none; not confirmed in drizzle-orm source.
-- The EXCLUDE expression relies on `daterange(date, date, text)` being immutable, as index expressions must be; not run against a live database here.
-- That mail link scanners fetch links comes from field experience; RFC 9110 only says automated clients may follow safe links.
-- The PostgreSQL 18 note infers from the UNIQUE syntax (no WHERE) that a status-filtered overlap rule still needs EXCLUDE; the docs don't say so directly.
-- `Referrer-Policy: no-referrer` is the OWASP Forgot Password Cheat Sheet's advice for reset pages, applied here by analogy.

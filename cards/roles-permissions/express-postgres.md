@@ -8,12 +8,12 @@ summary: >-
   the user's role and permissions from the database on every request, guard
   each route with requirePermission and each record by ownership, refuse
   grants beyond the granter's own, and audit every change.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [saas, b2b-saas, web-app, internal-tool, dashboard]
@@ -65,7 +65,7 @@ checklist:
   - id: one-resolver
     lens: security
     level: should
-    text: Resolve role grants and per-user allow or deny overrides in one pure function that the guards, the UI permission list and the tests all call.
+    text: Resolve role grants and per-user allow or deny overrides in one pure function with one precedence rule (for example, a user's override beats the role) that guards, the UI and tests all call.
   - id: audit-trail
     lens: data
     level: must
@@ -187,7 +187,7 @@ versions:
   - package: better-auth
     range: ">=1.7.0 <2.0.0"
     notes:
-      - "Organization roles created at runtime need `dynamicAccessControl` (off by default). Role creation refuses permissions the creator lacks; the docs state no such check for changing a member's role."
+      - "Organization roles created at runtime need `dynamicAccessControl` (off by default). Role creation refuses permissions the creator lacks; the docs state no such check for changing a member's role, so test it."
       - "With `session.cookieCache`, a revoked session can stay active on other devices until `maxAge` expires."
     docs: https://better-auth.com/docs/plugins/organization
 
@@ -260,13 +260,14 @@ sources:
   - { title: Express error handling, url: "https://expressjs.com/en/guide/error-handling.html" }
   - { title: Express writing middleware (order of execution), url: "https://expressjs.com/en/guide/writing-middleware.html" }
   - { title: Drizzle ORM Transactions, url: "https://orm.drizzle.team/docs/transactions" }
+  - { title: "drizzle-orm 0.45.2 source: pg select builder .for() locking clause", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.2/drizzle-orm/src/pg-core/query-builders/select.ts" }
   - { title: Better Auth organization plugin (access control), url: "https://better-auth.com/docs/plugins/organization" }
   - { title: Better Auth session management (cookie cache), url: "https://better-auth.com/docs/concepts/session-management" }
 ---
 
 ## Why this approach
 
-Business apps need roles that tenants can adjust, that take effect at once, and that cannot be used to climb higher. A permission catalogue in code, with roles and grants in Postgres read on every request, gives all three for one indexed query: a demotion or removal applies on the user's next request, as ASVS 5.0 (8.3.2) asks and a long-lived JWT role claim cannot. Route guards decide what a user may do; queries scoped by tenant, owner or branch decide which records. Choose fixed roles in code when customers never need custom roles, and an authorization service when per-record sharing between users and groups dominates.
+Business apps need roles that tenants can adjust, that take effect at once, and that cannot be used to climb higher. A permission catalogue in code, with roles and grants in Postgres read on every request, gives all three for one indexed query: a demotion or removal applies on the user's next request, as ASVS 5.0 (8.3.2) asks and a long-lived JWT role claim cannot. Route guards decide what a user may do; queries scoped by tenant, owner or branch decide which records. The OWASP Authorization Cheat Sheet prefers attribute- or relationship-based control over RBAC; roles stay the default here because tenant admins can read and edit them, and those record rules supply the attribute checks. Choose fixed roles in code when customers never need custom roles, and an authorization service when per-record sharing between users and groups dominates.
 
 ## Lenses
 
@@ -324,11 +325,3 @@ Database-backed roles cost one indexed query per request and storage for audit r
 - Testing guards only as an admin; most bugs appear for the least-privileged role.
 - Not logging authorization failures, so probing for other users' records goes unnoticed.
 - Support staff impersonating users with no record of who really acted; audit rows need both the real actor and the impersonated user.
-
-## Notes for reviewers
-
-- `.for('update')` on drizzle's select builder was confirmed in drizzle-orm 0.45.2 source (`pg-core/query-builders/select.ts`), not in the docs; the range starts at 0.45.0 only because earlier versions were not checked.
-- The Better Auth notes were checked against the current docs (1.7.x), so the range starts at 1.7.0. "No documented check when changing a member's role" comes from the docs' silence, not an explicit statement.
-- The OWASP Authorization Cheat Sheet prefers ABAC/ReBAC over RBAC for applications; this card keeps RBAC as the default for tenant roles and adds record scoping. Worth a reviewer's view.
-- "Deny wins" precedence for user overrides is not prescribed here; the card only requires one resolver.
-- The NIST RBAC project page is marked archived.

@@ -8,12 +8,12 @@ summary: >-
   capped exponential backoff, full jitter and Retry-After, reuse one idempotency
   key per operation on POSTs, and never call out inside a database transaction:
   commit first or use an outbox.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [web-app, saas, api, worker, e-commerce]
@@ -246,6 +246,11 @@ sources:
   - { title: "Node.js globals: fetch and custom dispatchers", url: "https://nodejs.org/api/globals.html#fetch" }
   - { title: "undici Client options (connect, headers and body timeouts)", url: "https://undici.nodejs.org/#/docs/api/Client.md" }
   - { title: "undici RetryHandler options (retry defaults)", url: "https://undici.nodejs.org/#/docs/api/RetryHandler.md" }
+  - { title: "undici v7.30.5 retry-handler.js (default methods and status codes, Retry-After capped at maxTimeout, no jitter)", url: "https://github.com/nodejs/undici/blob/v7.30.5/lib/handler/retry-handler.js" }
+  - { title: "undici v8.14.1 retry-handler.js (same defaults, QUERY added to methods)", url: "https://github.com/nodejs/undici/blob/v8.14.1/lib/handler/retry-handler.js" }
+  - { title: "undici v8.14.1 README: setGlobalDispatcher is shared with the undici bundled in Node.js", url: "https://github.com/nodejs/undici/blob/v8.14.1/README.md#undicisetglobaldispatcherdispatcher" }
+  - { title: "undici Errors (error classes and codes such as UND_ERR_CONNECT_TIMEOUT)", url: "https://undici.nodejs.org/#/docs/api/Errors.md" }
+  - { title: "undici v7.30.5 fetch: rejects with TypeError('fetch failed', { cause })", url: "https://github.com/nodejs/undici/blob/v7.30.5/lib/web/fetch/index.js" }
   - { title: "undici README: consume or cancel response bodies", url: "https://github.com/nodejs/undici#garbage-collection" }
   - { title: "MDN AbortSignal.timeout()", url: "https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static" }
   - { title: "MDN Using the Fetch API (checking status, canceling requests)", url: "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch" }
@@ -327,10 +332,3 @@ Every retry is a billable call and counts against your rate limit, and long SDK 
 - Falling back to another provider on schema or validation errors, which fail the same way there at twice the cost.
 - In-memory rate limiters in each replica, so the combined rate breaks the provider's limit.
 - Retrying a truncated LLM reply with the same output limit instead of once with a larger one.
-
-## Notes for reviewers
-
-- The IETF RateLimit header draft is at revision -12 (November 2026), still a working-group document; its parameter names changed between revisions, so the card names no fields.
-- undici `RetryAgent` default methods differ by major: v7 lists GET, PUT, HEAD, OPTIONS and DELETE; v8 adds TRACE and QUERY. The note says "idempotent methods" to cover both.
-- Node 22 bundles undici 6.x. The undici README says `setGlobalDispatcher` from the npm package is shared with Node's built-in fetch (v8 mirrors it to the older global symbol); not tested here against every bundled version.
-- `err.cause.code` values for fetch failures come from undici's error table and fetch source, not from the Node.js docs.

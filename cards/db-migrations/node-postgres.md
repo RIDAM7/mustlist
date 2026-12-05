@@ -8,12 +8,12 @@ summary: >-
   pre-deploy step under an advisory lock, inside transactions with a short
   lock_timeout. Change schemas in expand, backfill and contract steps so the old
   and new code both keep working.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, data]
 applies_when:
   app_types: [web-app, saas, api, worker]
@@ -187,6 +187,7 @@ versions:
   - package: drizzle-kit
     range: ">=1.0.0-0 <2.0.0"
     notes:
+      - "Upcoming: 1.0 is still a release candidate (npm `rc` and `beta` tags, not `latest`); recheck these notes when it ships."
       - "Applied migrations are matched by folder name, so an older file merged later still runs; `drizzle-kit up` converts the 0.x folder layout."
       - "Still one transaction for all pending files and no advisory lock."
     docs: https://orm.drizzle.team/docs/upgrade-v1
@@ -259,7 +260,8 @@ sources:
   - { title: "Drizzle: drizzle-kit migrate", url: "https://orm.drizzle.team/docs/drizzle-kit-migrate" }
   - { title: "Drizzle: Custom migrations", url: "https://orm.drizzle.team/docs/kit-custom-migrations" }
   - { title: "Drizzle: Upgrade to v1 (migration folders and history)", url: "https://orm.drizzle.team/docs/upgrade-v1" }
-  - { title: "drizzle-orm 0.x Postgres migrator source", url: "https://github.com/drizzle-team/drizzle-orm/blob/main/drizzle-orm/src/pg-core/dialect.ts" }
+  - { title: "drizzle-orm 0.45.4 Postgres migrator source (one transaction, timestamp check, no lock)", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/pg-core/dialect.ts" }
+  - { title: "drizzle-orm v1.0.0-rc.6 Postgres migrator source (matched by name, one transaction)", url: "https://github.com/drizzle-team/drizzle-orm/blob/v1.0.0-rc.6/drizzle-orm/src/up-migrations/pg-program.ts" }
   - { title: "Prisma ORM v7: Development and production (migrate deploy, advisory locking)", url: "https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production" }
   - { title: "Prisma ORM v7: Baselining a database", url: "https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/baselining" }
   - { title: "Prisma ORM v7: Customizing migrations (renames, expand and contract)", url: "https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/customizing-migrations" }
@@ -268,6 +270,7 @@ sources:
   - { title: "node-pg-migrate: CLI options (lock, order check, transactions)", url: "https://salsita.github.io/node-pg-migrate/cli" }
   - { title: "node-pg-migrate: Defining migrations (noTransaction)", url: "https://salsita.github.io/node-pg-migrate/migrations/" }
   - { title: "node-postgres: Pool (release and destroy a client)", url: "https://node-postgres.com/apis/pool" }
+  - { title: "node-postgres pg@8.23.1 query.js (a query without values uses the simple protocol)", url: "https://github.com/brianc/node-postgres/blob/pg%408.23.1/packages/pg/lib/query.js" }
   - { title: "Heroku: Release phase", url: "https://devcenter.heroku.com/articles/release-phase" }
   - { title: "Render: Deploys (pre-deploy command)", url: "https://render.com/docs/deploys" }
 ---
@@ -331,10 +334,3 @@ A file marked as non-transactional holds one statement and skips BEGIN. A rename
 - Renaming or dropping a column in the same release that stops using it, while old instances still read it.
 - Adding a NOT NULL column without a default to a table that has rows, which fails the migration.
 - Planning rollbacks as down migrations in production; a down migration can't restore dropped data, so fix forward.
-
-## Notes for reviewers
-
-- Prisma 7 transaction behaviour per migration on Postgres is not stated in its docs; the 7.4.0 notes only say CONCURRENTLY now works. The card makes no claim about it.
-- drizzle-kit 1.0 is still a pre-release (npm `beta` 1.0.0-beta.22, repository at 1.0.0-rc.6); its migrator notes come from the `beta` branch source and the v1 upgrade guide.
-- That node-postgres sends a parameterless `query(text)` with the simple protocol (so a multi-statement file runs) comes from its source, not its docs.
-- The "soft block" wording is from the `pg_blocking_pids` docs; the ALTER TABLE page itself doesn't describe the lock queue.

@@ -8,12 +8,12 @@ summary: >-
   UPDATE … RETURNING) last in the document's transaction, so a rollback
   returns it. Keep UNIQUE (tenant, number), never reuse cancelled numbers,
   and use a sequence if unique is enough.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [invoicing, billing, retail-pos, e-commerce, accounting, erp, saas]
@@ -231,6 +231,7 @@ sources:
   - { title: "node-postgres: Transactions", url: "https://node-postgres.com/features/transactions" }
   - { title: "Drizzle ORM: Insert (onConflictDoUpdate)", url: "https://orm.drizzle.team/docs/insert" }
   - { title: "Drizzle ORM: Transactions", url: "https://orm.drizzle.team/docs/transactions" }
+  - { title: "Drizzle ORM 0.45.2 source: node-postgres transaction checks out its own pool client", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.2/drizzle-orm/src/node-postgres/session.ts" }
   - { title: "Express: Migrating to Express 5", url: "https://expressjs.com/en/guide/migrating-5.html" }
   - { title: "CBIC: CGST Rules, Rule 46 (tax invoice serial number)", url: "https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule46_v1.00.html" }
   - { title: "European Commission: Explanatory notes on VAT invoicing rules (Article 226(2) sequential numbering)", url: "https://taxation-customs.ec.europa.eu/system/files/2016-09/explanatory_notes_en.pdf" }
@@ -301,10 +302,3 @@ Numbering costs one small row per series and one extra statement per finalised d
 - Working out the financial year from the server's UTC date, so documents near midnight at year end land in the wrong series.
 - Changing the number format or prefix mid-year without starting a new series, so a number can repeat within the year.
 - Retrying a timed-out finalisation without an idempotency key, which issues two numbers for one sale.
-
-## Notes for reviewers
-
-- CGST Rule 46(b) wording was checked on the CBIC tax information portal; the April-to-March financial year behind the `2026-27` example was not checked against an official source.
-- Article 226(2) wording was checked in the European Commission's 2011 explanatory notes (which also allow series per branch or type of supply), not on EUR-Lex. Whether a member state requires gapless numbering is national law and was not checked.
-- The Drizzle note that `db` inside a transaction callback runs outside the transaction is inferred from how pooled connections work; the Drizzle docs do not state it.
-- That a Repeatable Read claim fails with 40001 on a concurrent claim is inferred from the general update rule in the isolation docs; the docs do not state it for ON CONFLICT. The card avoids this by claiming in Read Committed.

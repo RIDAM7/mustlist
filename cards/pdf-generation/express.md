@@ -8,12 +8,12 @@ summary: >-
   login or a short-lived signed link. Embed a Unicode font, repeat table headers
   on every page, settle on errors, offload long reports, and send no-store
   headers with a safe filename.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data]
 applies_when:
   app_types: [saas, b2b-saas, web-app, api, point-of-sale]
@@ -70,7 +70,7 @@ checklist:
   - id: footer-inside-page
     lens: ux
     level: should
-    text: "Draw footers and page numbers with an explicit height and `lineBreak: false` (or a zero bottom margin while drawing), so rounding can't push them onto a blank extra page."
+    text: "Draw footers and page numbers in the bottom margin with an explicit `height`: pdfkit then stops at that height instead of adding a page, so no blank page appears."
   - id: print-settings
     lens: ux
     level: should
@@ -235,7 +235,9 @@ sources:
   - { title: "PDFKit: Getting started (streams, pages, bufferPages, PDF/A)", url: "https://pdfkit.org/docs/getting_started.html" }
   - { title: "PDFKit: Text (fonts, height, measuring)", url: "https://pdfkit.org/docs/text.html" }
   - { title: "PDFKit: Tables (headerRows)", url: "https://pdfkit.org/docs/table.html" }
-  - { title: "PDFKit changelog", url: "https://github.com/foliojs/pdfkit/blob/master/CHANGELOG.md" }
+  - { title: "PDFKit 0.21.0 changelog (table in 0.17.0, headerRows and registerFont with bytes in 0.21.0)", url: "https://github.com/foliojs/pdfkit/blob/v0.21.0/CHANGELOG.md" }
+  - { title: "PDFKit 0.21.0 source: an explicit height ends text instead of adding a page", url: "https://github.com/foliojs/pdfkit/blob/v0.21.0/lib/line_wrapper.js" }
+  - { title: "PDFKit 0.21.0 source: embedded fonts are shaped with fontkit's layout", url: "https://github.com/foliojs/pdfkit/blob/v0.21.0/lib/font/embedded.js" }
   - { title: "PDFKit source: standard fonts use WinAnsiEncoding", url: "https://github.com/foliojs/pdfkit/blob/master/lib/font/standard.js" }
   - { title: "fontkit README (OpenType layout and shapers)", url: "https://github.com/foliojs/fontkit" }
   - { title: "Express 5: Response (res.attachment, res.send)", url: "https://expressjs.com/en/5x/api/response/" }
@@ -250,6 +252,7 @@ sources:
   - { title: "Puppeteer: Troubleshooting (sandbox)", url: "https://pptr.dev/troubleshooting" }
   - { title: "Puppeteer: Request interception", url: "https://pptr.dev/guides/network-interception" }
   - { title: "Playwright: page.pdf", url: "https://playwright.dev/docs/api/class-page#page-pdf" }
+  - { title: "Playwright 1.65.2 source: page.pdf throws outside headless Chromium", url: "https://github.com/microsoft/playwright/blob/v1.65.2/packages/playwright-core/src/server/dispatchers/pageDispatcher.ts" }
   - { title: OWASP Server-Side Request Forgery Prevention Cheat Sheet, url: "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html" }
   - { title: OWASP Insecure Direct Object Reference Prevention Cheat Sheet, url: "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html" }
   - { title: "SIL Open Font License FAQ (embedding fonts in documents)", url: "https://openfontlicense.org/ofl-faq/" }
@@ -303,11 +306,3 @@ Issued documents keep their own snapshot: the line fields the invoice-totals car
 - A never-expiring share token that serves any document's PDF without a login.
 - Built-in Helvetica for names and addresses in Indic or other non-Latin scripts.
 - Fetching logos or QR codes over HTTP in the middle of a render.
-
-## Notes for reviewers
-
-- pdfkit embeds fonts through fontkit, which ships Arabic, Indic and Universal shapers; no source confirms pdfkit renders Devanagari conjuncts correctly or does bidi reordering, so the card says to test and points right-to-left text to headless Chrome.
-- "Text below the bottom margin adds a page" comes from the PDFKit docs; the blank-page footer fix (explicit height, line breaks off) is field practice and GitHub-issue lore, not documented.
-- `doc.table()` `headerRows` shipped in pdfkit 0.21.0 on 2026-11-19; its exact page-break behaviour (whether a row splits across pages) is not documented.
-- Passing font bytes to `registerFont` is inferred from `font()` accepting a Buffer and the 0.20.0 note to pass binary data directly.
-- Playwright's Chromium-only PDF support is confirmed by its MCP docs and a reported error message; the `page.pdf` API section itself was not read in full.

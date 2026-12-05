@@ -8,12 +8,12 @@ summary: >-
   a required site, no query or trailing slash. Use @astrojs/sitemap with filter
   and per-entry lastmod, escape JSON-LD, check dist after build, ping IndexNow
   once the deploy is live.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [blog, content-site, docs-site, marketing-site, portfolio]
@@ -38,7 +38,7 @@ checklist:
   - id: trailing-slash-never
     lens: ux
     level: must
-    text: "Set `trailingSlash: 'never'` with `build.format: 'file'`, and make the host serve extensionless URLs and redirect slashed ones (on Vercel: `cleanUrls`, `trailingSlash: false`)."
+    text: "Set `trailingSlash: 'never'` with `build.format: 'file'`; make the host serve extensionless URLs and 308-redirect `.html` and slashed ones (Vercel: `cleanUrls`, `trailingSlash: false`)."
     why: Astro applies trailingSlash only in dev and to on-demand pages; the host decides for prerendered files.
   - id: og-image-absolute
     lens: ux
@@ -48,7 +48,7 @@ checklist:
     lens: ux
     level: should
     text: "Add `?v=` and a content hash to the default share image URL, and fail the post-build check when the hash no longer matches the file."
-    why: Share previews are cached by image URL, so a new file at the same URL keeps showing the old image.
+    why: Meta caches share images by URL, so a new file at the same URL keeps showing the old image.
   - id: robots-meta-non-defaults
     lens: ux
     level: should
@@ -139,7 +139,7 @@ options:
     avoid_when:
       - Most pages render on demand from a database; the integration skips dynamic on-demand routes
     tradeoffs:
-      - astro.config cannot read content collections, so a small module reads the content files for lastmod and noindex
+      - Sitemap options live in astro.config, so a small module reads the content files directly for lastmod and noindex
       - The canonical helper and the sitemap must agree on URL form
   - id: sitemap-endpoint
     name: Hand-written sitemap endpoint from content collections
@@ -228,7 +228,7 @@ verify:
 sources:
   - { title: "Astro configuration reference (site, trailingSlash, build.format)", url: "https://docs.astro.build/en/reference/configuration-reference/" }
   - { title: "@astrojs/sitemap integration guide", url: "https://docs.astro.build/en/guides/integrations-guide/sitemap/" }
-  - { title: "@astrojs/sitemap source (trailingSlash, filter, status pages)", url: "https://github.com/withastro/astro/blob/main/packages/integrations/sitemap/src/index.ts" }
+  - { title: "@astrojs/sitemap 3.7.7 source (trailingSlash, filter, status pages)", url: "https://github.com/withastro/astro/blob/%40astrojs/sitemap%403.7.7/packages/integrations/sitemap/src/index.ts" }
   - { title: Astro endpoints, url: "https://docs.astro.build/en/guides/endpoints/" }
   - { title: "Astro template directives (set:html, is:inline)", url: "https://docs.astro.build/en/reference/directives-reference/" }
   - { title: Astro content collections, url: "https://docs.astro.build/en/guides/content-collections/" }
@@ -254,6 +254,7 @@ sources:
   - { title: llms.txt proposal, url: "https://llmstxt.org/" }
   - { title: The Open Graph protocol, url: "https://ogp.me/" }
   - { title: "LinkedIn: Share image requirements", url: "https://www.linkedin.com/help/linkedin/answer/a521928" }
+  - { title: "Meta: Images in link shares (cached by image URL)", url: "https://developers.facebook.com/docs/sharing/webmasters/images" }
 ---
 
 ## Why this approach
@@ -281,7 +282,7 @@ Static output means metadata, sitemaps and robots.txt cost nothing per request. 
 
 ### UX flows
 
-If BaseHead appends the site name to titles, the 60-character budget includes it. Write each description for its page; the props type has no default. Visitors share whatever URL they land on, so every form must resolve to one canonical:
+If BaseHead appends the site name to titles, the 60-character house budget includes it. Write each description for its page; the props type has no default. Visitors share whatever URL they land on, so every form must resolve to one canonical:
 
 ```ts
 // src/seo/canonical.ts: BaseHead uses it for canonical and og:url
@@ -297,7 +298,7 @@ A robots tag appears only when a page differs from the default, usually `noindex
 
 ### Data model
 
-Give the collection schema a required `description`, `pubDate`, an optional `updatedDate`, `noindex` and `draft` flags, and a hero image with required alt text. astro.config cannot read collections, so a small module reads the same files to build the noindex set and the URL-to-date map:
+Give the collection schema a required `description`, `pubDate`, an optional `updatedDate`, `noindex` and `draft` flags, and a hero image with required alt text. The sitemap options live in astro.config, so a small module reads the same files directly (not through `astro:content`) to build the noindex set and the URL-to-date map:
 
 ```ts
 // astro.config.ts
@@ -331,11 +332,3 @@ Static hosting serves every SEO file from the CDN, so the main costs are build m
 - Pinging IndexNow from an `astro:build:done` hook, which runs before the deploy is live and on preview builds too.
 - Blocking Google-Extended to leave AI Overviews; it controls Gemini training and grounding, not Search features.
 - Tuning `priority` and `changefreq`: Google ignores both.
-
-## Notes for reviewers
-
-- That astro.config cannot import `astro:content` comes from a community write-up; confirm on Astro 7.
-- Confirm that static Astro output on Vercel with `cleanUrls` and `trailingSlash: false` serves /about and redirects /about/ and /about.html, and that the sitemap URLs come out in the same form with `build.format: 'file'`.
-- LinkedIn's help pages give image limits but not the cache period; third-party guides say about 7 days.
-- Google is not in the IndexNow FAQ's list of participating engines; no Google page says it ignores IndexNow.
-- The 60 and 160 character budgets are house limits; Google sets no hard limit and truncates by width.

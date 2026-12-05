@@ -8,12 +8,12 @@ summary: >-
   JavaScript. Store the lead in Postgres first, then email a notification
   best-effort. Stop spam with a honeypot, capped validation and an atomic
   per-IP-hash limit before adding a CAPTCHA.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [marketing-site, portfolio, small-business-site, saas-landing-page]
@@ -55,7 +55,7 @@ checklist:
   - id: silent-drops
     lens: security
     level: should
-    text: Give disposable-domain addresses and time-trap hits (sent under 3 seconds after a start time set by JavaScript) the normal success response; log the reason, not the content.
+    text: Give disposable-domain addresses and time-trap hits (for example, sent under 3 seconds after a start time set by JavaScript) the normal success response; log the reason, not the content.
   - id: atomic-rate-limit
     lens: security
     level: must
@@ -246,14 +246,18 @@ sources:
   - { title: "Astro configuration reference: security.checkOrigin", url: "https://docs.astro.build/en/reference/configuration-reference/#securitycheckorigin" }
   - { title: "Astro: Environment variables (astro:env)", url: "https://docs.astro.build/en/guides/environment-variables/" }
   - { title: "Astro: Actions", url: "https://docs.astro.build/en/guides/actions/" }
-  - { title: "Astro internal helpers: getClientIpAddress (used by the Vercel adapter)", url: "https://github.com/withastro/astro/blob/main/packages/internal-helpers/src/request.ts" }
+  - { title: "@astrojs/vercel 12.0.0 source: clientAddress comes from getClientIpAddress", url: "https://github.com/withastro/astro/blob/%40astrojs/vercel%4012.0.0/packages/integrations/vercel/src/serverless/entrypoint.ts" }
+  - { title: "@astrojs/internal-helpers 0.13.3 source: getClientIpAddress takes the first X-Forwarded-For value", url: "https://github.com/withastro/astro/blob/%40astrojs/internal-helpers%400.13.3/packages/internal-helpers/src/request.ts" }
   - { title: "Vercel: Request headers (X-Forwarded-For)", url: "https://vercel.com/docs/headers/request-headers" }
   - { title: "MDN: X-Forwarded-For", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For" }
   - { title: "MDN: Sec-Fetch-Site", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site" }
   - { title: "MDN: 303 See Other", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/303" }
-  - { title: "Neon serverless driver", url: "https://neon.com/docs/serverless/serverless-driver" }
-  - { title: "PostgreSQL: Advisory locks", url: "https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS" }
+  - { title: "Neon serverless driver (transaction() is one non-interactive transaction)", url: "https://neon.com/docs/serverless/serverless-driver" }
+  - { title: "Neon serverless 1.2.2 source: HTTP params go through pg's prepareValue (objects become JSON)", url: "https://github.com/neondatabase/serverless/blob/v1.2.2/src/http/index.ts" }
+  - { title: "PostgreSQL: Advisory locks (transaction-level locks are held until the transaction ends)", url: "https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS" }
+  - { title: "RFC 5321 4.5.3.1.3: 256-octet path limit (a 254-character address)", url: "https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.1.3" }
   - { title: "Resend: Idempotency keys", url: "https://resend.com/docs/dashboard/emails/idempotency-keys" }
+  - { title: "Resend: Pricing (free plan: 100 emails a day)", url: "https://resend.com/pricing" }
   - { title: "OWASP Email Validation and Verification Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.html" }
   - { title: "Cloudflare Turnstile: Server-side validation", url: "https://developers.cloudflare.com/turnstile/get-started/server-side-validation/" }
   - { title: "GDPR (Regulation 2016/679), Article 5: storage limitation", url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj" }
@@ -303,7 +307,7 @@ CREATE TABLE leads (
   email         text NOT NULL CHECK (char_length(email) <= 254),
   message       text NOT NULL CHECK (char_length(message) <= 5000),
   attribution   jsonb,                    -- capped utm_*, referrer, source path
-  ip_hash       text,                     -- HMAC-SHA-256, cleared after 30 days
+  ip_hash       text,                     -- HMAC-SHA-256, cleared after e.g. 30 days
   notified_at   timestamptz
 );
 CREATE INDEX leads_ip_hash_created_at ON leads (ip_hash, created_at DESC);
@@ -322,10 +326,3 @@ A small serverless Postgres free tier usually covers a contact form. Email quota
 - Logging the full request body or headers, which leaks the plain IP and message text the table avoids storing.
 - Sending the visitor's email or message to analytics as event parameters.
 - Testing with the production email key, so test runs email the real inbox and spend quota.
-
-## Notes for reviewers
-
-- `clientAddress` on Vercel was read from the adapter source on the main branch (`getClientIpAddress` takes the first `X-Forwarded-For` value); confirm for `@astrojs/vercel` 12.x and other adapters.
-- Confirm that Neon's `sql.transaction()` holds the advisory lock until commit over HTTP, as the Performance snippet assumes, and that the snippet's parameter types resolve (the `::jsonb` cast is there because `INSERT ... SELECT` does not infer it).
-- The 254-character email cap follows the RFC 5321 path limit; the 5-per-hour limit, 30-day IP-hash retention and 3-second time trap are field defaults, not standards.
-- Resend's free-plan figure was taken from the transactional-email card (verified 2026-11-15).

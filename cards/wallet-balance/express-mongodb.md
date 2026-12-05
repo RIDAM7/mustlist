@@ -8,12 +8,12 @@ summary: >-
   insert-only ledger entry and the business change in one MongoDB transaction.
   Key every entry with a unique index, take integer amounts from the server,
   and test concurrent spends.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [games-and-tournaments, loyalty-points, prepaid-credits, usage-credits, marketplace, community-app]
@@ -156,10 +156,11 @@ versions:
   - package: mongoose
     range: ">=9.0.0 <10.0.0"
     notes:
-      - "Pass `{ session }` to every query in `connection.transaction()`, or set `mongoose.set('transactionAsyncLocalStorage', true)`; run operations one at a time, as parallel operations in a transaction are not supported."
+      - "Pass `{ session }` to every query in `connection.transaction()` (or enable `transactionAsyncLocalStorage`) and run them one at a time; parallel operations are not supported."
       - "Update validators, including `min`, ignore `$inc`, and Number paths cast `'50'` and `true` to numbers: validate amounts before any query."
       - "`findOneAndUpdate` returns null when the guard fails; use `returnDocument: 'after'` (`new` is deprecated since 9.2). `Model.create()` accepts options only with an array of docs."
       - "`unique: true` builds an index and is not a validator; turn autoIndex off in production and create the ledger's unique indexes in a migration."
+      - "Mongoose 9's compatibility table lists MongoDB 6.x to 8.x; check it before upgrading MongoDB."
     docs: https://mongoosejs.com/docs/transactions.html
   - package: mongodb-server
     range: ">=7.0.0"
@@ -225,6 +226,8 @@ sources:
   - { title: "MongoDB: Transactions production considerations (deployments, lifetime, write conflicts)", url: "https://www.mongodb.com/docs/manual/core/transactions-production-consideration/" }
   - { title: "MongoDB: Drivers API for transactions (callback API retries)", url: "https://www.mongodb.com/docs/manual/core/transactions-in-applications/" }
   - { title: "MongoDB Node.js driver: Transactions", url: "https://www.mongodb.com/docs/drivers/node/current/crud/transactions/" }
+  - { title: "MongoDB drivers spec: Convenient transactions API (write conflicts are transient; the callback runs again)", url: "https://github.com/mongodb/specifications/blob/bed11334f49045c8c8ffae9b47f3ddba4f84f984/source/transactions-convenient-api/transactions-convenient-api.md" }
+  - { title: "MongoDB 8.0.0 source: WriteConflict gets the TransientTransactionError label", url: "https://github.com/mongodb/mongo/blob/r8.0.0/src/mongo/db/error_labels.cpp" }
   - { title: "MongoDB: Retryable writes", url: "https://www.mongodb.com/docs/manual/core/retryable-writes/" }
   - { title: "MongoDB: Write concern (implicit default)", url: "https://www.mongodb.com/docs/manual/reference/write-concern/" }
   - { title: "MongoDB: Specify validation with query operators", url: "https://www.mongodb.com/docs/manual/core/schema-validation/specify-query-expression-rules/" }
@@ -238,6 +241,7 @@ sources:
   - { title: "Mongoose: Validation (update validators, unique is not a validator)", url: "https://mongoosejs.com/docs/validation.html" }
   - { title: "Mongoose: SchemaTypes (Number casting)", url: "https://mongoosejs.com/docs/schematypes.html" }
   - { title: "Mongoose: Migrating to 9", url: "https://mongoosejs.com/docs/migrating_to_9.html" }
+  - { title: "Mongoose: MongoDB server compatibility", url: "https://mongoosejs.com/docs/compatibility.html" }
   - { title: "Mongoose: Schemas guide (autoIndex in production)", url: "https://mongoosejs.com/docs/guide.html" }
   - { title: "Express: Error handling", url: "https://expressjs.com/en/guide/error-handling.html" }
   - { title: "Express: Migrating to Express 5", url: "https://expressjs.com/en/guide/migrating-5.html" }
@@ -303,7 +307,7 @@ The partial filters matter: in a unique index, documents without the field all c
 
 ### Cost
 
-The costs are documents and retries, not services. The ledger grows by one small document per balance change, about 18 million a year at 50,000 changes a day, which an indexed collection handles. Transactions need a replica set: Atlas clusters already are one, and MongoDB recommends three members for a self-hosted production set, about three times the server cost of a standalone. Write conflicts on busy wallets cost latency, not money. The expensive failures are double-spent coins, rewards paid twice and balances nobody can explain, which cost refunds, support time and trust.
+The costs are documents and retries. The ledger grows by one small document per balance change, about 18 million a year at 50,000 changes a day, which an indexed collection handles. Transactions need a replica set: Atlas clusters already are one, and MongoDB recommends three members for a self-hosted production set, about three times the server cost of a standalone. The expensive failures are double-spent coins, rewards paid twice and balances nobody can explain, which cost refunds, support time and trust.
 
 ## Common mistakes
 
@@ -314,13 +318,3 @@ The costs are documents and retries, not services. The ledger grows by one small
 - Defining a ledger type such as a win reward that no code path or test ever writes, so promised coins never arrive.
 - Testing only against a standalone or in-memory server without a replica set, so transaction paths never run in CI.
 - Showing an error for a retried request instead of the first result, so users pay again.
-
-## Notes for reviewers
-
-- Duplicate key errors are code 11000 (E11000); the error codes page lists DuplicateKey, but the fetched text did not show its number. The card avoids stating the number.
-- The production considerations page says transactions need "a multiple node replica set"; a MongoDB staff forum answer says a single-node replica set works for development. Check before advising a single-node set for local tests.
-- That a write conflict inside a transaction carries the TransientTransactionError label (so the callback API retries it) is from the drivers transactions specification and general knowledge; the docs describe the label and the retry but do not tie it to write conflicts in one sentence.
-- The 120-second retry window of `withTransaction` is in the drivers specification and the PHP library docs, not the Node driver docs, so the card does not state it.
-- The Mongoose compatibility page lists MongoDB 6.x to 8.x for Mongoose 9; MongoDB 9.0 (current since September 2026) is not listed yet.
-- The single-document option (embedded keys with `$push`, `$each` and `$slice`) is a pattern built from documented operators, not a documented MongoDB recipe.
-- 18 million a year is arithmetic (50,000 × 365), not a benchmark.

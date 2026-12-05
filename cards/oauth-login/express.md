@@ -8,12 +8,12 @@ summary: >-
   server-side session. Key users on the provider's user id, trust only verified
   emails, link accounts only while signed in, and set an HttpOnly session cookie
   from the API. Never put tokens in URLs.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [web-app, saas, spa-with-separate-api]
@@ -71,7 +71,7 @@ checklist:
   - id: exchange-timeout
     lens: performance
     level: must
-    text: Set a timeout of about 10 seconds on discovery, code exchange and user-info calls, and run discovery once at startup.
+    text: Set a timeout (for example 10 seconds) on discovery, code exchange and user-info calls, and run discovery once at startup.
   - id: startup-secrets
     lens: security
     level: must
@@ -140,7 +140,7 @@ options:
       - You also need email/password, MFA and account settings built for you
     tradeoffs:
       - You write the linking rules, session store and user upsert yourself
-      - One integration per provider; GitHub and Discord are OAuth only, not OIDC
+      - One integration per provider; GitHub and Discord document no ID token
   - id: auth-framework
     name: Self-hosted auth framework
     examples: [Better Auth]
@@ -190,11 +190,13 @@ versions:
       - "ESM, Node 20+. `authorizationCodeGrant` checks state, nonce and PKCE and the ID token's iss, aud and exp."
       - "It derives `redirect_uri` from the URL you pass: build it from your configured origin plus `req.originalUrl`."
       - "HTTP timeout defaults to 30 s; pass `timeout` to `discovery()` to lower it for later calls too."
+      - "GitHub documents no discovery URL: pass its endpoints to `new Configuration()` and test that exchange."
     docs: https://github.com/panva/openid-client/blob/main/docs/README.md
   - package: passport
     range: ">=0.6.0 <1.0.0"
     notes:
       - "`req.login()` regenerates the session since 0.6.0; `req.logout()` needs a callback."
+      - "Rarely released: passport 0.7.0 (Nov 2023) and passport-oauth2 1.8.0 (Feb 2024) were still the latest in Dec 2026."
       - "OAuth2 strategies need `state: true` (session-stored state); `pkce: true` uses S256 and requires it. A per-call `callbackURL` must also be registered."
     docs: https://www.passportjs.org/concepts/authentication/sessions/
 
@@ -260,12 +262,14 @@ sources:
   - { title: "GitHub REST: List email addresses for the authenticated user", url: "https://docs.github.com/en/rest/users/emails" }
   - { title: "Discord: OAuth2", url: "https://docs.discord.com/developers/topics/oauth2" }
   - { title: "Discord: User resource (verified field)", url: "https://docs.discord.com/developers/resources/user" }
+  - { title: "Discord OpenID Connect discovery document (code_challenge_methods_supported S256)", url: "https://discord.com/.well-known/openid-configuration" }
   - { title: "Express: Migrating to Express 5", url: "https://expressjs.com/en/guide/migrating-5.html" }
   - { title: "express-session", url: "https://expressjs.com/en/resources/middleware/session.html" }
   - { title: "openid-client API reference", url: "https://github.com/panva/openid-client/blob/main/docs/README.md" }
+  - { title: "openid-client Configuration (constructor for known server metadata, v6.9.1)", url: "https://github.com/panva/openid-client/blob/v6.9.1/docs/classes/Configuration.md" }
   - { title: "openid-client: enableNonRepudiationChecks (signature checks are optional over TLS)", url: "https://github.com/panva/openid-client/blob/main/docs/functions/enableNonRepudiationChecks.md" }
-  - { title: "Passport changelog (0.6.0 session regeneration)", url: "https://github.com/jaredhanson/passport/blob/master/CHANGELOG.md" }
-  - { title: "passport-oauth2 strategy source (state, pkce, callbackURL)", url: "https://github.com/jaredhanson/passport-oauth2/blob/master/lib/strategy.js" }
+  - { title: "Passport changelog (0.6.0 session regeneration)", url: "https://github.com/jaredhanson/passport/blob/v0.7.0/CHANGELOG.md" }
+  - { title: "passport-oauth2 1.8.0 strategy source (state, pkce, callbackURL)", url: "https://github.com/jaredhanson/passport-oauth2/blob/v1.8.0/lib/strategy.js" }
   - { title: "MDN: Set-Cookie (SameSite, __Host- prefix)", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie" }
   - { title: "Public Suffix List", url: "https://publicsuffix.org/list/public_suffix_list.dat" }
   - { title: "WebKit: Full third-party cookie blocking (Safari 13.1)", url: "https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/" }
@@ -299,11 +303,11 @@ app.get('/auth/google/callback', async (req, res) => {
 });
 ```
 
-The start route creates the values with `randomState()`, `randomPKCECodeVerifier()` and `randomNonce()`. GitHub and Discord are OAuth only: call GitHub's `/user` and `/user/emails` (use an address with `primary` and `verified`) or Discord's `/users/@me` (`verified`). If you must issue JWTs, pin `algorithms`, check `iss` and `aud`, keep them under 15 minutes, put only the user id inside, and compare a `token_version` column so bans apply.
+The start route creates the values with `randomState()`, `randomPKCECodeVerifier()` and `randomNonce()`. GitHub and Discord document no ID token: call GitHub's `/user` and `/user/emails` (use an address with `primary` and `verified`) or Discord's `/users/@me` (`verified`). If you must issue JWTs, pin `algorithms`, check `iss` and `aud`, keep them short-lived (for example 15 minutes), put only the user id inside, and compare a `token_version` column so bans apply.
 
 ### Performance & latency
 
-Run discovery once at startup and reuse the configuration. A login costs one token call plus, for GitHub or Discord, one or two API calls; never retry the code exchange, because codes are single-use. Load the session with one indexed lookup per request from Postgres or Redis. Rate-limit the start and callback routes per IP.
+Reuse the configuration from startup discovery. A login costs one token call plus, for GitHub or Discord, one or two API calls; never retry the code exchange, because codes are single-use. Load the session with one indexed lookup per request from Postgres or Redis. Rate-limit the start and callback routes per IP.
 
 ### UX flows
 
@@ -327,11 +331,3 @@ Provider sign-in is free; the cost is session storage and a few provider calls p
 - A "link mode" that needs a different callback URL than the registered one, so linking never works; keep one callback and carry the intent in the flow state.
 - Assuming two hosts on a shared hosting suffix (two `*.vercel.app` or `*.onrender.com` apps) are same-site: these suffixes are on the Public Suffix List, so the API cookie is third-party and Safari blocks it.
 - Creating a second account when a returning user picks another provider, instead of offering to link.
-
-## Notes for reviewers
-
-- Arctic is not listed: its author deprecated it in July 2026. passport (0.7.0, 2023) and passport-oauth2 (1.8.0, 2024) release rarely; openid-client shipped 6.9.1 in November 2026. Confirm all are still maintained.
-- Discord documents S256 PKCE for the code exchange, but the reviewed page did not show the `code_challenge` request parameter; confirm. Discord's OpenID Connect support was not checked.
-- Using openid-client with GitHub (no discovery document; a manual `Configuration`) was not tested.
-- passport-oauth2's `state`, `pkce` and per-call `callbackURL` behaviour is confirmed from its source, not from passportjs.org.
-- The 10-second exchange timeout and the 15-minute JWT lifetime are judgment calls, not sourced limits.

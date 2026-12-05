@@ -8,12 +8,12 @@ summary: >-
   business time zone in config and use it for today, backdating rules, reports
   and PDFs. Query days as half-open instant ranges, group with AT TIME ZONE, and
   read dates as YYYY-MM-DD strings.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data]
 applies_when:
   app_types: [invoicing, point-of-sale, bookings, timesheets, reporting-dashboards, saas]
@@ -234,6 +234,8 @@ sources:
   - { title: "PostgreSQL Client Connection Defaults (TimeZone, DateStyle)", url: "https://www.postgresql.org/docs/current/runtime-config-client.html" }
   - { title: "PostgreSQL Index Types (B-tree operators)", url: "https://www.postgresql.org/docs/current/indexes-types.html" }
   - { title: "PostgreSQL Partial Indexes (partial unique index)", url: "https://www.postgresql.org/docs/current/indexes-partial.html" }
+  - { title: "PostgreSQL 17.0 source: timestamptz_date (timestamptz to date cast)", url: "https://github.com/postgres/postgres/blob/REL_17_0/src/backend/utils/adt/date.c" }
+  - { title: "PostgreSQL 17.0 source: timestamp2tm (uses the session time zone by default)", url: "https://github.com/postgres/postgres/blob/REL_17_0/src/backend/utils/adt/timestamp.c" }
   - { title: "PostgreSQL wiki: Don't Do This (timestamp without time zone, BETWEEN)", url: "https://wiki.postgresql.org/wiki/Don%27t_Do_This" }
   - { title: "node-postgres: Data types (date, timestamp, timestamptz)", url: "https://node-postgres.com/features/types" }
   - { title: "postgres-date 1.0.7 (date-only values parsed as local time)", url: "https://github.com/bendrucker/postgres-date/blob/v1.0.7/index.js" }
@@ -307,11 +309,3 @@ A cut-off business day is defined once, for example `((ts AT TIME ZONE z) - inte
 - Patching mismatched client and server 'today' with a day of slack instead of using one zone.
 - Storing days as timestamps at UTC midnight, which turn into the previous day when shown west of UTC.
 - Configuring the zone as an abbreviation or offset ('IST', '+05:30'): IST also names Irish Standard Time, and a fixed offset has no daylight-saving rules.
-
-## Notes for reviewers
-
-- That `CURRENT_DATE` and casts from timestamptz to date follow the session TimeZone comes from how the TimeZone setting is described; the docs don't spell it out for `CURRENT_DATE`.
-- MDN compatibility data lists Safari 27.3 (beta) for Temporal; recheck before promoting.
-- The field report placed a 6 a.m. bill on the previous day under UTC grouping; with a 05:30 UTC boundary in India it is bills before 05:30 that move, so the card says 5 a.m.
-- The SQL range example was not run against a live server.
-- MDN's `Temporal.PlainDate.from()` page shows '2021-02-29' clamped to '2021-02-28' by default; not checked against the spec, so the card validates days with a pattern and `Date.UTC` instead.

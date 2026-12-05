@@ -8,12 +8,12 @@ summary: >-
   cached balance update in one transaction. Change balances with a guarded SQL
   delta backed by a CHECK, lock items in id order, reverse instead of deleting,
   and test concurrent sales of the last unit.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [retail-pos, e-commerce, wholesale, inventory-management, erp, marketplace]
@@ -260,10 +260,13 @@ sources:
   - { title: "PostgreSQL: pg_dump (consistent exports)", url: "https://www.postgresql.org/docs/current/app-pgdump.html" }
   - { title: "node-postgres: Transactions", url: "https://node-postgres.com/features/transactions" }
   - { title: "node-postgres: Result (rowCount)", url: "https://node-postgres.com/apis/result" }
-  - { title: "pg-types README (int8 returned as string)", url: "https://github.com/brianc/node-pg-types" }
+  - { title: "node-postgres: Data types (unparsed types arrive as strings)", url: "https://node-postgres.com/features/types" }
+  - { title: "pg-types 2.2.0 text parsers (no numeric parser; int8 kept as a string)", url: "https://github.com/brianc/node-pg-types/blob/v2.2.0/lib/textParsers.js" }
   - { title: "Drizzle ORM: Transactions", url: "https://orm.drizzle.team/docs/transactions" }
   - { title: "Drizzle ORM: PostgreSQL column types (numeric modes)", url: "https://orm.drizzle.team/docs/column-types/pg" }
+  - { title: "Drizzle ORM 0.45.2 source: pg-core numeric column (string by default, Number() in number mode)", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.2/drizzle-orm/src/pg-core/columns/numeric.ts" }
   - { title: "Express: Migrating to Express 5", url: "https://expressjs.com/en/guide/migrating-5.html" }
+  - { title: "IFRS Foundation: IAS 2 Inventories (FIFO or weighted average cost formulas)", url: "https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/" }
 ---
 
 ## Why this approach
@@ -325,7 +328,7 @@ Purchases create missing balance rows with INSERT … ON CONFLICT DO UPDATE. Res
 
 ### Cost
 
-The costs are rows and lock waits, not services. The ledger grows by one row per document line, about 3.7 million rows a year at 10,000 lines a day, which an indexed Postgres table handles easily. If history reports slow down, add monthly closing balances instead of deleting movements. The invariant check sums the whole ledger, so run it at night, on a replica, or only for items moved since the last run. The expensive failures are business ones: refunds for oversold orders, write-offs found at stock-take, and adjustments nobody can explain.
+The costs are rows and lock waits, not services. The ledger grows by one row per document line: 10,000 lines a day is about 3.65 million rows a year, a modest size for an indexed Postgres table. If history reports slow down, add monthly closing balances instead of deleting movements. The invariant check sums the whole ledger, so run it at night, on a replica, or only for items moved since the last run. The expensive failures are business ones: refunds for oversold orders, write-offs found at stock-take, and adjustments nobody can explain.
 
 ## Common mistakes
 
@@ -335,10 +338,3 @@ The costs are rows and lock waits, not services. The ledger grows by one row per
 - Comments or docs claiming oversells are refused while an import, admin edit or reservation path skips the guard.
 - Retrying a failed sale request without an idempotency key, which moves stock twice.
 - Treating negative stock as a bug in a shop that sells before goods are booked in, so staff work around the system.
-
-## Notes for reviewers
-
-- `numeric()` returning a string in Drizzle is confirmed in the drizzle-orm source (pg-core numeric column), not stated on the docs page; `mode: 'number'` appears in the docs.
-- pg returning numeric as a string is confirmed from the pg-types parser list (no parser for OID 1700); the README only states it for int8.
-- The 3.7 million rows a year figure is arithmetic (10,000 × 365), not a benchmark.
-- Cost formulas: the decision lists weighted average and FIFO; check whether the card should cite IAS 2 (the standard's text on ifrs.org needs a subscription).

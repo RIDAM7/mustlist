@@ -8,12 +8,12 @@ summary: >-
   atomically in a shared store, fails over only on rate-limit and provider
   errors, requests a JSON schema and re-validates the reply, and throws a typed
   error when every model is capped.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [web-app, saas, api, worker, internal-tool]
@@ -40,12 +40,12 @@ checklist:
     lens: performance
     level: must
     text: Claim a slot atomically before each call (a Lua script, or one upsert with the cap in its WHERE); after any wait, re-check and re-claim, and add random jitter to every wait.
-    why: A limiter that checked, slept and then called without claiming again was seen sending 17 requests a minute to a model limited to 15.
+    why: A limiter that checks, sleeps and then calls without claiming again lets callers that wake together overshoot the limit.
   - id: count-every-attempt
     lens: cost
     level: must
     text: "Count every attempt, including 429s and failures; reserve the estimated input plus the output limit before calling, then correct it with the usage the provider reports."
-    why: OpenAI counts unsuccessful requests toward per-minute limits and estimates tokens from the max output setting.
+    why: OpenAI counts failed requests and the larger of max_tokens or its own estimate; Anthropic's output limit ignores max_tokens, so there it is conservative.
   - id: limits-from-config
     lens: cost
     level: must
@@ -90,7 +90,7 @@ checklist:
     lens: performance
     level: must
     text: "For Ollama, set `num_ctx` to fit prompt plus output, `num_predict`, `keep_alive`, a JSON schema in `format` (not \"json\"), `think: false` for plain JSON, and a request deadline."
-    why: The default context is 4k tokens on most machines, and an over-long prompt is cut from the front with only a server log line.
+    why: Below 24 GiB of VRAM the default context is 4k tokens, and an over-long prompt loses its oldest messages or tokens with only a server log line.
   - id: all-capped-error
     lens: ux
     level: must
@@ -169,7 +169,7 @@ versions:
     range: ">=7.0.0 <8.0.0"
     notes:
       - "`responses.parse()` with `zodTextFormat()` from `openai/helpers/zod` sends a strict JSON schema; check `status === 'incomplete'` and refusal items before using `output_parsed`."
-      - "Default `timeout` 10 minutes and `maxRetries` 2: set both, or turn retries off inside a router that retries. Some reasoning models reject `temperature`."
+      - "Default `timeout` 10 minutes and `maxRetries` 2: set both, or turn retries off inside a router that retries."
     docs: https://developers.openai.com/api/docs/guides/structured-outputs
   - package: "@anthropic-ai/sdk"
     range: ">=1.0.0 <2.0.0"
@@ -180,14 +180,15 @@ versions:
   - package: "@google/genai"
     range: ">=3.0.0 <4.0.0"
     notes:
-      - "`httpOptions.timeout` is in ms per attempt; the SDK retries only when `httpOptions.retryOptions` is set. It sends the key in the `x-goog-api-key` header."
-      - "For JSON, generateContent takes `responseMimeType: 'application/json'` with `responseJsonSchema`; check `finishReason` for `MAX_TOKENS`. Newer models ignore `temperature`."
+      - "`httpOptions.timeout` is in ms per attempt; the SDK retries only when `httpOptions.retryOptions` is set. REST calls send the key in the `x-goog-api-key` header; Live WebSocket URLs carry `?key=`, so never log them."
+      - "For JSON, generateContent takes `responseMimeType: 'application/json'` with `responseJsonSchema`; the guide's examples use `interactions.create` with `response_format` instead."
+      - "Check `finishReason` for `MAX_TOKENS`. Recent models silently ignore `temperature`."
     docs: https://aistudio.google.com/docs/structured-output
   - package: ollama
     range: ">=0.6.0 <0.7.0"
     notes:
       - "No timeout option: pass a custom `fetch` that adds `AbortSignal.timeout(ms)`. `format` takes a JSON schema object, such as `z.toJSONSchema(schema)`."
-      - "Server defaults: 4k context below 24 GiB VRAM and `keep_alive` 5 minutes. Compare `prompt_eval_count` with your token estimate to spot a prompt cut to fit `num_ctx`."
+      - "Server defaults: 4k context below 24 GiB VRAM and `keep_alive` 5 minutes. Compare `prompt_eval_count` (it includes cached tokens) with your token estimate to spot a prompt cut to fit `num_ctx`."
     docs: https://docs.ollama.com/api/chat
 
 verify:
@@ -245,13 +246,16 @@ sources:
   - { title: "Gemini API: rate limits (per project, RPD reset at midnight Pacific)", url: "https://aistudio.google.com/docs/rate-limits" }
   - { title: "Gemini API: structured output (validate values in your app)", url: "https://aistudio.google.com/docs/structured-output" }
   - { title: "Gemini API: API keys (x-goog-api-key header)", url: "https://aistudio.google.com/docs/api-key" }
-  - { title: "Gemini API reference: generateContent (finishReason, temperature)", url: "https://aistudio.google.com/api-reference/generate-content" }
+  - { title: "Gemini API reference: generateContent (responseJsonSchema, finishReason, temperature)", url: "https://aistudio.google.com/api-reference/generate-content" }
+  - { title: "@google/genai 3.7.0 source: x-goog-api-key header for REST calls", url: "https://github.com/googleapis/js-genai/blob/v3.7.0/src/node/_node_auth.ts" }
+  - { title: "@google/genai 3.7.0 source: Live WebSocket URL carries the key", url: "https://github.com/googleapis/js-genai/blob/v3.7.0/src/live.ts" }
   - { title: "Groq: rate limits (per organization, RPD and TPM headers)", url: "https://console.groq.com/docs/rate-limits" }
   - { title: "Ollama: context length", url: "https://docs.ollama.com/context-length" }
   - { title: "Ollama: structured outputs (JSON schema in format)", url: "https://docs.ollama.com/capabilities/structured-outputs" }
   - { title: "Ollama: chat API (format, options, think, keep_alive)", url: "https://docs.ollama.com/api/chat" }
   - { title: "Ollama: FAQ (keep_alive default, bind address)", url: "https://docs.ollama.com/faq" }
-  - { title: "Ollama source: prompt truncation and context shift", url: "https://github.com/ollama/ollama/blob/main/llm/llama_server.go" }
+  - { title: "Ollama 0.40.21 source: prompt truncation, context shift, prompt_eval_count includes cached tokens", url: "https://github.com/ollama/ollama/blob/v0.40.21/llm/llama_server.go" }
+  - { title: "Ollama 0.40.21 source: chat history trimmed from the front to fit the context", url: "https://github.com/ollama/ollama/blob/v0.40.21/server/prompt.go" }
   - { title: "Redis INCR: rate limiter pattern and race conditions", url: "https://redis.io/docs/latest/commands/incr/" }
   - { title: "PostgreSQL INSERT: ON CONFLICT DO UPDATE with WHERE", url: "https://www.postgresql.org/docs/current/sql-insert.html" }
   - { title: "OWASP Top 10 for LLM Applications 2025: LLM05 Improper Output Handling", url: "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/" }
@@ -317,18 +321,6 @@ On free tiers the daily request cap, not money, is the binding constraint, and e
 - Leaving SDK retries on inside a retrying router, multiplying attempts against a per-minute cap.
 - Using `format: "json"` or plain JSON mode without a schema: the reply parses but has the wrong shape.
 - Creating more API keys in one project to "add" quota.
-- Relying on temperature 0 for consistency: some models reject or ignore it, so the schema and validation are the guarantee.
+- Relying on temperature 0 for consistency: some models no longer support it, so the schema and validation are the guarantee.
 - Hard-coding model names in code instead of config, so a retired model breaks a lane.
 - Reading Retry-After only as seconds and using fixed backoffs without jitter (see outbound-http/node).
-
-## Notes for reviewers
-
-- The 17-per-minute overshoot is a field observation from the maintainer's apps, not a published benchmark.
-- Gemini docs moved: ai.google.dev pages now redirect to aistudio.google.com. The JS docs also show an Interactions API with `response_format`; the card names only generateContent's `responseJsonSchema`.
-- The Gemini reference says `temperature` is ignored on recent Flash models and newer; the card says "newer models". The OpenAI claim that some reasoning models reject `temperature` comes from its migration guide (seen in search results, page not fetched).
-- Ollama's default context differs between pages: the FAQ says 4096, the context-length page says 4k, 32k or 256k by VRAM. Truncation behaviour is from `llm/llama_server.go` on main (v0.40.21): over-long prompts keep `num_keep` tokens and drop the oldest ones; `truncate: false` and `shift: false` request fields (in `api/types.go`, not in the API docs) make it an error instead.
-- Ollama's chat API also reports `prompt_eval_cached_count`; whether `prompt_eval_count` includes cached tokens was not checked, so the truncation check may need both.
-- `@google/genai` sends the key in the `x-goog-api-key` header for REST calls (3.0.0 and 3.7.0 source), but its live music WebSocket puts `?key=` in the URL (3.7.0), so never log those URLs.
-- OpenAI counts the max output setting in its token estimate; Anthropic says `max_tokens` does not count toward its output-token limit. Reserving the output limit is the conservative choice.
-- Mistral's free mode no longer includes API access (HTTP 402) per its docs, so the card names no free tier for it.
-- Docs domains not on the allowlist yet: platform.claude.com, aistudio.google.com, docs.ollama.com.

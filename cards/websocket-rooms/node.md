@@ -8,12 +8,12 @@ summary: >-
   before a socket acts, authorize every room action, save then broadcast with
   numbers clients resume from, reap dead sockets with ping/pong, cap size and
   rate, and fan out via Redis.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [chat, multiplayer-lobby, live-dashboard, collaboration-app, saas]
@@ -38,7 +38,7 @@ checklist:
   - id: auth-before-acting
     lens: security
     level: must
-    text: "Authenticate before a socket can act: on upgrade (session cookie or a single-use ticket valid for seconds) or by a first message, closing sockets not authenticated within about 5 s."
+    text: "Authenticate before a socket can act: on upgrade (session cookie or a single-use ticket valid for seconds) or by a first message, closing sockets not authenticated within a few seconds."
     why: Long-lived tokens in URLs end up in access logs, and idle unauthenticated sockets hold memory and file descriptors.
   - id: authorize-each-action
     lens: security
@@ -197,7 +197,7 @@ versions:
   - package: redis
     range: ">=5.0.0 <7.0.0"
     notes:
-      - "A subscribing client can't run other commands: `duplicate()` the client for subscriptions and publish from another."
+      - "Subscribe on a `duplicate()` client, publish from another; on RESP2 a subscriber runs no other commands."
       - "It reconnects and re-subscribes by itself but never replays messages published meanwhile."
     docs: https://redis.io/docs/latest/develop/use-cases/pub-sub/nodejs/
   - package: node
@@ -259,6 +259,7 @@ sources:
   - { title: "ws README: How to detect and close broken connections", url: "https://github.com/websockets/ws#how-to-detect-and-close-broken-connections" }
   - { title: "ws API documentation (maxPayload, noServer, send, bufferedAmount)", url: "https://github.com/websockets/ws/blob/master/doc/ws.md" }
   - { title: "ws 8.23.0 release notes (ping-flood DoS fix)", url: "https://github.com/websockets/ws/releases/tag/8.23.0" }
+  - { title: "ws 8.23.0 API docs (maxPendingAutoPongs defaults to 60)", url: "https://github.com/websockets/ws/blob/8.23.0/doc/ws.md" }
   - { title: "Node.js http: Event 'upgrade'", url: "https://nodejs.org/api/http.html#event-upgrade-1" }
   - { title: "Node.js globals: WebSocket", url: "https://nodejs.org/api/globals.html#class-websocket" }
   - { title: "MDN WebSocket() constructor", url: "https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket" }
@@ -271,6 +272,9 @@ sources:
   - { title: "Socket.IO: Using multiple nodes", url: "https://socket.io/docs/v4/using-multiple-nodes/" }
   - { title: "Redis Pub/Sub (delivery semantics, sharded pub/sub)", url: "https://redis.io/docs/latest/develop/pubsub/" }
   - { title: "Redis pub/sub with node-redis", url: "https://redis.io/docs/latest/develop/use-cases/pub-sub/nodejs/" }
+  - { title: "node-redis 6.0.0 source: resubscribe on reconnect", url: "https://github.com/redis/node-redis/blob/redis@6.0.0/packages/client/lib/client/index.ts" }
+  - { title: "node-redis 6.0.0 Pub/Sub guide (RESP2 subscriber connections)", url: "https://github.com/redis/node-redis/blob/redis@6.0.0/docs/pub-sub.md" }
+  - { title: "PostgreSQL: Sequence functions (nextval is non-transactional)", url: "https://www.postgresql.org/docs/current/functions-sequence.html" }
   - { title: "PostgreSQL: NOTIFY", url: "https://www.postgresql.org/docs/current/sql-notify.html" }
   - { title: "PgBouncer features (LISTEN in transaction pooling)", url: "https://www.pgbouncer.org/features.html" }
   - { title: "NGINX: WebSocket proxying (60 s default timeout)", url: "https://nginx.org/en/docs/http/websocket.html" }
@@ -303,11 +307,11 @@ wss.on('connection', (ws) => { alive.set(ws, true); ws.on('pong', () => alive.se
 const beat = setInterval(() => wss.clients.forEach((ws) => {
   if (!alive.get(ws)) return ws.terminate(); // 'close' runs the cleanup
   alive.set(ws, false); ws.ping();
-}), 25_000); // below the 60 s proxy idle timeout
+}), 25_000); // below a 60 s proxy idle timeout
 wss.on('close', () => clearInterval(beat));
 ```
 
-`refuse()` writes a status line and destroys the socket; as in the ws README, give the raw socket an 'error' listener while authenticating. nginx and AWS load balancers close idle connections after 60 s by default. Each instance subscribes only to channels for rooms it has sockets in, and unsubscribes when the last one leaves. Keep permessage-deflate off (the server default) unless measured: it costs memory per socket.
+`refuse()` writes a status line and destroys the socket; give the raw socket an 'error' listener while authenticating. nginx and AWS load balancers close idle connections after 60 s by default. Each instance subscribes only to channels for rooms it has sockets in, and unsubscribes when the last one leaves. Keep permessage-deflate off (the server default) unless measured: it costs memory per socket.
 
 ### UX flows
 
@@ -330,7 +334,7 @@ CREATE TABLE room_seats (room_id uuid, seat text, user_id uuid NOT NULL,
   PRIMARY KEY (room_id, seat), UNIQUE (room_id, user_id));
 ```
 
-Take `seq` with `UPDATE rooms SET last_seq = last_seq + 1 ... RETURNING last_seq` inside the insert's transaction. It serializes writers per room, so `seq > $last` never skips a row that commits late, which a shared identity column can. The seat keys give one occupant per slot across instances.
+Take `seq` with `UPDATE rooms SET last_seq = last_seq + 1 ... RETURNING last_seq` inside the insert's transaction. It serializes writers per room, so `seq > $last` never skips a row that commits late, which an identity column can: its sequence is non-transactional. The seat keys give one occupant per slot across instances.
 
 ### Cost
 
@@ -344,11 +348,3 @@ Open sockets cost memory and a file descriptor each, so size instances by concur
 - Treating the Socket.IO Redis pub/sub adapter as durable: when Redis blips, other instances' clients miss events.
 - Empty `catch {}` blocks around send, save and auth, so failures look like silence to users and logs.
 - Dropping every socket without a code on deploy; on SIGTERM close with 1001 so clients reconnect elsewhere.
-
-## Notes for reviewers
-
-- npm shows ws 7.5.14, 6.2.7 and 5.2.8 published alongside 8.23.0; the release notes don't say they carry the ping-flood fix.
-- The 5 s auth timeout, the ticket lifetime and the 25 s heartbeat are judgement values; OWASP suggests 64 KB messages and about 100 messages a minute as starting points.
-- The redis.io guide documents reconnect and re-subscribe for node-redis 5.x; not confirmed for 6.x.
-- Commit-order gaps with identity columns follow from sequences being non-transactional; not demonstrated here.
-- Socket.IO lists connection state recovery for its Postgres adapter as work in progress.

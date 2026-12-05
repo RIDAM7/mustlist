@@ -8,12 +8,12 @@ summary: >-
   change's transaction, skipping the actor and duplicates. Serve a keyset page
   and a capped unread count from indexes, poll every 30-60 s, render at read
   time, and fan out broadcasts on read.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [saas, b2b-saas, web-app, marketplace, internal-tool, community-app]
@@ -62,7 +62,7 @@ checklist:
   - id: keyset-paging
     lens: performance
     level: must
-    text: "Return the newest 20-50 with keyset paging on (created_at, id) instead of OFFSET, and count unread rows only up to a cap (show 99+)."
+    text: "Return the newest 20-50 with keyset paging on (created_at, id) instead of OFFSET, and count unread rows only up to a cap (such as 99+)."
     why: "Postgres computes every row an OFFSET skips, and an uncapped count reads every unread row."
   - id: mark-read
     lens: ux
@@ -85,7 +85,7 @@ checklist:
   - id: polite-polling
     lens: cost
     level: should
-    text: "Poll the count every 30-60 s with jitter and only while the tab is visible, refetch on focus, and answer unchanged polls with 304 through an ETag."
+    text: "Poll the count every 30-60 s (a common default) with jitter and only while the tab is visible, refetch on focus, and answer unchanged polls with 304 through an ETag."
   - id: retention
     lens: data
     level: must
@@ -175,7 +175,7 @@ versions:
   - package: pg
     range: ">=8.0.0 <9.0.0"
     notes:
-      - "LISTEN on a dedicated `new Client()`, not `pool.query('LISTEN …')`: the pool shares that connection and closes idle ones after 10 s by default."
+      - "LISTEN on a dedicated `new Client()`, not `pool.query('LISTEN …')`: the pool releases that client after the query and drops idle ones after 10 s by default."
       - "Handle the listener's `error` and `end` events: reconnect, LISTEN again, and tell open streams to refetch, since NOTIFYs sent meanwhile are missed."
     docs: https://node-postgres.com/apis/client
   - package: drizzle-orm
@@ -245,20 +245,24 @@ verify:
 sources:
   - { title: OWASP Insecure Direct Object Reference Prevention Cheat Sheet, url: "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html" }
   - { title: PostgreSQL NOTIFY, url: "https://www.postgresql.org/docs/current/sql-notify.html" }
+  - { title: "PostgreSQL LISTEN (only sessions currently listening are notified; registrations end with the session)", url: "https://www.postgresql.org/docs/current/sql-listen.html" }
   - { title: PostgreSQL LIMIT and OFFSET, url: "https://www.postgresql.org/docs/current/queries-limit.html" }
   - { title: PostgreSQL Row Constructor Comparison, url: "https://www.postgresql.org/docs/current/functions-comparisons.html" }
   - { title: PostgreSQL Partial Indexes, url: "https://www.postgresql.org/docs/current/indexes-partial.html" }
   - { title: PostgreSQL Table Partitioning (dropping partitions vs bulk DELETE), url: "https://www.postgresql.org/docs/current/ddl-partitioning.html" }
   - { title: PostgreSQL Enumerated Types (values can't be removed), url: "https://www.postgresql.org/docs/current/datatype-enum.html" }
   - { title: PostgreSQL Message Formats (Bind parameter count), url: "https://www.postgresql.org/docs/current/protocol-message-formats.html" }
+  - { title: "PostgreSQL 18.7 source: pq_getmsgint reads Int16 fields as unsigned (65,535 max)", url: "https://github.com/postgres/postgres/blob/REL_18_7/src/backend/libpq/pqformat.c" }
   - { title: PostgreSQL Transactions tutorial (ROLLBACK TO after an error), url: "https://www.postgresql.org/docs/current/tutorial-transactions.html" }
   - { title: PgBouncer features (LISTEN in transaction pooling), url: "https://www.pgbouncer.org/features.html" }
   - { title: "node-postgres: Client (notification, error and end events)", url: "https://node-postgres.com/apis/client" }
   - { title: "node-postgres: Pool", url: "https://node-postgres.com/apis/pool" }
   - { title: Drizzle ORM Transactions (nested savepoints), url: "https://orm.drizzle.team/docs/transactions" }
+  - { title: "drizzle-orm 0.45.4 source: node-postgres transactions run on one client from pool.connect()", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/node-postgres/session.ts" }
   - { title: "Drizzle ORM Insert (onConflictDoNothing, insert … select)", url: "https://orm.drizzle.team/docs/insert" }
   - { title: "Express 5 API: Application settings (etag)", url: "https://expressjs.com/en/5x/api/application" }
   - { title: "Express 5 API: Response (res.send freshness)", url: "https://expressjs.com/en/5x/api/response" }
+  - { title: "Express 5.3.0 source: res.send sets the ETag and answers fresh requests with 304", url: "https://github.com/expressjs/express/blob/v5.3.0/lib/response.js" }
   - { title: Express compression middleware (Server-Sent Events), url: "https://expressjs.com/en/resources/middleware/compression.html" }
   - { title: "RFC 9111, Section 5.2.2: Cache-Control response directives", url: "https://www.rfc-editor.org/rfc/rfc9111#section-5.2.2" }
   - { title: MDN EventSource (connection limit), url: "https://developer.mozilla.org/en-US/docs/Web/API/EventSource" }
@@ -269,7 +273,7 @@ sources:
 
 ## Why this approach
 
-A notification is a side effect of a change, so it commits with it: one row per recipient, inserted in the change's transaction, is never lost by a crash and never announces a change that rolled back. Rows hold a kind and ids, not text, so they render in the reader's language with current names and current access. Two indexes keep the bell's queries cheap, and polling every 30 to 60 seconds suits most business apps. Push over Server-Sent Events when seconds matter, fan out broadcasts on read, and use a hosted service when you need many channels and a preference centre.
+A notification is a side effect of a change, so it commits with it: one row per recipient, inserted in the change's transaction, is never lost by a crash and never announces a change that rolled back. Rows hold a kind and ids, not text, so they render in the reader's language with current names and current access. Two indexes keep the bell's queries cheap, and polling, by default every 30 to 60 seconds, suits apps where a minute's delay is fine. Push over Server-Sent Events when seconds matter, fan out broadcasts on read, and use a hosted service when you need many channels and a preference centre.
 
 ## Lenses
 
@@ -320,7 +324,7 @@ Keep the kind list in code and regenerate the CHECK in a migration when it chang
 
 ### Cost
 
-Each open tab polls once per interval: 10,000 tabs polling every 60 seconds is about 170 count queries a second, each an index lookup. Pausing hidden tabs and answering 304 cut database work and bandwidth. Storage is one row per recipient per event, so fan-out on read keeps a broadcast from multiplying rows by the user count, and retention keeps the hot indexes in memory. SSE trades polls for one open connection per tab, which matters on hosts that bill connection time or cap connections. Hosted services charge per notification or per active user.
+Each open tab polls once per interval: 10,000 tabs polling every 60 seconds is about 170 count queries a second, each an index lookup. Pausing hidden tabs and answering 304 cut database work and bandwidth. Storage is one row per recipient per event, so fan-out on read keeps a broadcast from multiplying rows by the user count, and retention keeps the hot indexes in memory. SSE trades polls for one open connection per tab, which matters on hosts that bill connection time or cap connections.
 
 ## Common mistakes
 
@@ -329,11 +333,3 @@ Each open tab polls once per interval: 10,000 tabs polling every 60 seconds is a
 - Polling on a fixed timer with no backoff, so an outage turns every open tab into a retry storm.
 - One notification per comment in a busy thread, so users mute the whole kind.
 - Treating notifications as the audit log; retention and users delete them.
-
-## Notes for reviewers
-
-- The 65,535 limit reads the Bind message's 16-bit parameter count as unsigned; the docs give the field width, not that number.
-- The 304 behaviour comes from Express's `res.send` source (`if (req.fresh) this.status(304)`); the API docs only mention "HTTP cache freshness support".
-- node-postgres docs don't say LISTEN needs a dedicated client, and Drizzle's docs don't warn against `db` inside a transaction callback; both follow from the pool docs (shared clients, 10 s idle timeout, transactions scoped to one client).
-- "NOTIFYs sent while disconnected are missed" is inferred: the NOTIFY docs say events go to sessions that have run LISTEN.
-- 30-60 s polling, the 99+ cap and the 90-day retention default are conventions, not sourced numbers.

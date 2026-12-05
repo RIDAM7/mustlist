@@ -8,12 +8,12 @@ summary: >-
   fail readiness, stop accepting connections, finish in-flight requests and jobs,
   close Redis and the pg pool last, and force an exit before the grace period
   ends. Keep /livez free of dependency checks.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data]
 applies_when:
   app_types: [api, web-app, saas, worker]
@@ -50,7 +50,7 @@ checklist:
     lens: performance
     level: must
     text: On shutdown, make /readyz return 503 at once and, where traffic follows readiness, keep serving a few seconds before `server.close()`.
-    why: Kubernetes starts removing the Pod from endpoints at the same time as it sends SIGTERM, so requests still arrive briefly.
+    why: Kubernetes starts removing the Pod from EndpointSlices at the same time as the kubelet starts its shutdown, so requests can still arrive briefly.
   - id: close-keep-alive
     lens: performance
     level: must
@@ -173,7 +173,7 @@ versions:
     notes:
       - "A SIGTERM or SIGINT listener removes Node's default exit, so the handler must end the process."
       - "`server.close()` drops idle keep-alive sockets (since 19.0) but waits for busy ones; `server.closeAllConnections()` (18.2+) ends them."
-      - "`server.keepAliveTimeout` is 5 s through Node 26 and 65 s in Node 27, which keeps a drained socket open that long."
+      - "`server.keepAliveTimeout` defaults to 5 s (plus a 1 s buffer) through Node 26, so a socket busy at `server.close()` stays open that long after its response."
     docs: https://nodejs.org/api/http.html#serverclosecallback
   - package: pg
     range: ">=8.0.0 <9.0.0"
@@ -245,6 +245,8 @@ verify:
 
 sources:
   - { title: "Node.js: http server.close, closeAllConnections, keepAliveTimeout", url: "https://nodejs.org/api/http.html#serverclosecallback" }
+  - { title: "Node.js v22.12.0 lib/_http_server.js (close() skips busy sockets; keep-alive timer after a response)", url: "https://github.com/nodejs/node/blob/v22.12.0/lib/_http_server.js" }
+  - { title: "Node.js v26.14.0 lib/internal/http/server.js (same; keepAliveTimeout default 5000)", url: "https://github.com/nodejs/node/blob/v26.14.0/lib/internal/http/server.js" }
   - { title: "Node.js: Signal events", url: "https://nodejs.org/api/process.html#signal-events" }
   - { title: "Node.js: net server.listen (default host)", url: "https://nodejs.org/api/net.html#serverlistenport-host-backlog-callback" }
   - { title: "Express: Health checks and graceful shutdown", url: "https://expressjs.com/en/advanced/healthcheck-graceful-shutdown.html" }
@@ -289,7 +291,7 @@ async function shutdown() {
   if (draining) return;
   draining = true;
   setTimeout(() => { server.closeAllConnections(); process.exit(1); }, 25_000).unref();
-  await sleep(5_000); // only where traffic follows readiness (Kubernetes)
+  await sleep(5_000); // example delay, only where traffic follows readiness (Kubernetes)
   scheduler.stop();
   await Promise.all([new Promise((done) => server.close(done)), worker.close()]);
   await Promise.all([redis.quit(), pool.end()]);
@@ -299,7 +301,7 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 ```
 
-Register the middleware before your routes. Take the deadline from the platform: Kubernetes and Render wait 30 s (Render up to 300 s), Cloud Run and Docker 10 s, Fly.io 5 s (`kill_timeout`, up to 300 s), and Railway 0 s unless `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` is set. Kubernetes marks a terminating endpoint not ready by itself; the short delay only covers the time load balancers take to notice. Set `keepAliveTimeout` above your load balancer's idle timeout.
+Register the middleware before your routes. Take the deadline from the platform: Kubernetes and Render wait 30 s (Render up to 300 s), Cloud Run and Docker 10 s, Fly.io 5 s (`kill_timeout`, up to 300 s), and Railway 0 s unless `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` is set. Kubernetes marks a terminating endpoint not ready by itself, but at the same time as shutdown starts; the short delay (5 s is a common choice, not a documented value) covers the time load balancers take to notice. Set `keepAliveTimeout` above your load balancer's idle timeout.
 
 ### UX flows
 
@@ -317,11 +319,3 @@ Order protects data. Stop schedulers first so no run starts on a closing pool, l
 - Pointing Render's health check, which restarts after 60 s of failures, at a database check, so a database outage restarts every instance.
 - Testing shutdown only with Ctrl+C in a terminal, which signals node directly even under npm, so a container that never delivers SIGTERM to node goes unnoticed.
 - Waiting for the event loop to empty instead of exiting explicitly, while a cron timer or open handle keeps it alive until SIGKILL.
-
-## Notes for reviewers
-
-- The 65 s `keepAliveTimeout` default comes from the main-branch Node docs (v27 pre-releases); confirm when Node 27 ships.
-- That a busy keep-alive socket stays open after `server.close()` was read from Node 22's `lib/_http_server.js`, not the docs.
-- The 5 s readiness delay is common practice; Kubernetes documents only that endpoint removal and SIGTERM happen at the same time.
-- Whether /readyz should check shared dependencies is a judgement call; Kubernetes' probe guide suggests readiness checks required back-end services.
-- Fly.io docs don't say how quickly its proxy stops routing to a Machine that received SIGINT.

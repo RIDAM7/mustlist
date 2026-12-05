@@ -8,12 +8,12 @@ summary: >-
   keep one registration per user behind a unique index, and write both in one
   transaction. Promote the waitlist in the cancel's transaction, and tell
   full, closed and already booked apart.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [events, tournaments, classes-and-courses, appointments, limited-drops, waitlists]
@@ -71,7 +71,7 @@ checklist:
     lens: data
     level: should
     text: If places are held during payment, store holds with expiresAt, release expired ones with a job that flips status and decrements `taken` in one transaction, and confirm only unexpired holds.
-    why: A TTL index deletes documents without running app code, so on its own it never gives a place back.
+    why: TTL deletes are done by a background thread in mongod, not your code, so on their own they never give a place back.
   - id: user-limits
     lens: security
     level: should
@@ -168,11 +168,12 @@ versions:
       - "`findOneAndUpdate` returns null when the guarded filter matches nothing; use `returnDocument: 'after'` (`new` is deprecated since 9.2)."
       - "Update pipelines, needed for `$setUnion` or `$size` inside an update, throw unless `updatePipeline: true`; `$expr` in the filter needs no option."
       - "Pass `{ session }` to every operation in `connection.transaction()` (or enable `transactionAsyncLocalStorage`) and never run them in parallel; `unique: true` only builds an index."
+      - "Mongoose 9's compatibility table lists MongoDB 6.x to 8.x; check it before upgrading MongoDB."
     docs: https://mongoosejs.com/docs/transactions.html
   - package: mongodb-server
     range: ">=7.0.0"
     notes:
-      - "Each update re-checks its filter under concurrency. In a transaction, reads can be stale and only writes to the same document conflict, so always write the event document."
+      - "Each update re-checks its filter under concurrency. In a transaction, reads can be stale; writing a document locks it until commit, so other writers conflict: always write the event document."
       - "Transactions need a replica set or sharded cluster and abort after 60 s by default (`transactionLifetimeLimitSeconds`)."
       - "`$addToSet` treats a subdocument as a duplicate only if every field and the field order match; aggregation `$size` errors on a missing field."
       - "`updateOne` accepts `sort` only from 8.0; on 7.0 promote with `findOneAndUpdate` and `sort`. TTL deletion runs every 60 s and can lag further."
@@ -236,6 +237,8 @@ sources:
   - { title: "MongoDB: Transactions", url: "https://www.mongodb.com/docs/manual/core/transactions/" }
   - { title: "MongoDB: Transactions production considerations (stale reads, write conflicts)", url: "https://www.mongodb.com/docs/manual/core/transactions-production-consideration/" }
   - { title: "MongoDB: Drivers API for transactions (callback API retries)", url: "https://www.mongodb.com/docs/manual/core/transactions-in-applications/" }
+  - { title: "MongoDB drivers spec: Convenient transactions API (write conflicts are transient; the callback runs again)", url: "https://github.com/mongodb/specifications/blob/bed11334f49045c8c8ffae9b47f3ddba4f84f984/source/transactions-convenient-api/transactions-convenient-api.md" }
+  - { title: "MongoDB 8.0.0 source: WriteConflict gets the TransientTransactionError label", url: "https://github.com/mongodb/mongo/blob/r8.0.0/src/mongo/db/error_labels.cpp" }
   - { title: "MongoDB: $expr", url: "https://www.mongodb.com/docs/manual/reference/operator/query/expr/" }
   - { title: "MongoDB: $addToSet (duplicate subdocuments)", url: "https://www.mongodb.com/docs/manual/reference/operator/update/addToSet/" }
   - { title: "MongoDB: $size aggregation operator", url: "https://www.mongodb.com/docs/manual/reference/operator/aggregation/size/" }
@@ -247,6 +250,7 @@ sources:
   - { title: "MongoDB: Specify validation with query operators", url: "https://www.mongodb.com/docs/manual/core/schema-validation/specify-query-expression-rules/" }
   - { title: "Mongoose: Transactions", url: "https://mongoosejs.com/docs/transactions.html" }
   - { title: "Mongoose: Migrating to 9 (returnDocument, update pipelines)", url: "https://mongoosejs.com/docs/migrating_to_9.html" }
+  - { title: "Mongoose: MongoDB server compatibility", url: "https://mongoosejs.com/docs/compatibility.html" }
   - { title: "Mongoose: Validation (unique is not a validator)", url: "https://mongoosejs.com/docs/validation.html" }
   - { title: "Express: Error handling", url: "https://expressjs.com/en/guide/error-handling.html" }
   - { title: "OWASP API1:2023 Broken Object Level Authorization", url: "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization" }
@@ -315,12 +319,3 @@ The costs are documents and write contention, not services. Registrations add on
 - Storing waitlist positions as numbers on each entry, which must be rewritten for everyone when one person leaves; order by createdAt and `_id` instead.
 - Reserving places by decrementing capacity, so an organiser's capacity edit silently erases holds and bookings.
 - Disabling the book button when a cached count reaches zero and never handling the 409 that arrives when the count was stale.
-
-## Notes for reviewers
-
-- Duplicate key errors are code 11000 (E11000); the error codes page lists DuplicateKey, but the fetched text did not show its number, so the card does not state it.
-- "Reads can be stale and only writes to the same document conflict" combines two statements on the transactions production considerations page (stale reads; write conflicts). The page's own fix for stale reads is a `findOneAndUpdate` that writes a lock field.
-- That a write conflict inside a transaction carries the TransientTransactionError label, so `transaction()` runs the callback again, is from the drivers transactions specification and general knowledge; the docs do not tie the two together in one sentence.
-- That a TTL deletion runs no application code is inferred: TTL deletes are server-side, and the TTL page mentions no hooks.
-- The Mongoose compatibility page lists MongoDB 6.x to 8.x for Mongoose 9; MongoDB 9.0 (current since September 2026) is not listed yet.
-- The slot-documents option and the per-user counter are patterns built from documented operators, not documented MongoDB recipes.

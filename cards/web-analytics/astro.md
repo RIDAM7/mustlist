@@ -8,12 +8,12 @@ summary: >-
   Ads, attribution or Search Console: Consent Mode v2 defaults before config,
   analytics denied in the EEA, UK and Switzerland until a banner grants it,
   and gtag.js loaded after first paint.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [marketing-site, landing-page, portfolio, blog]
@@ -53,8 +53,8 @@ checklist:
   - id: defer-gtag
     lens: performance
     level: must
-    text: Inject gtag.js only after both the `load` event and first-contentful-paint, with a preconnect to its host; never put it in the head, where it competes with the LCP resource.
-    why: LCP suffers from bandwidth contention and INP from main-thread work during load (web.dev).
+    text: Inject gtag.js after the `load` event, as web.dev advises for non-essential tags (this card also waits for first-contentful-paint), with a preconnect; never in the head.
+    why: LCP is vulnerable to bandwidth contention and INP to main-thread contention during load (web.dev).
   - id: document-lost-visits
     lens: data
     level: should
@@ -95,7 +95,7 @@ decisions:
       - { id: many-tags, label: "Several marketing tags that non-developers manage", points_to: ga4-tag-manager }
     default: counts-only
   - id: consent-regions
-    question: How should GA4 handle consent by region?
+    question: How should GA4 handle consent by region? Laws elsewhere may also require consent; check with your counsel.
     options:
       - { id: region-banner, label: "Deny analytics in the EEA, UK and Switzerland until a banner grants it; grant elsewhere" }
       - { id: region-no-banner, label: "Deny there with no banner, accepting no GA4 data from those regions" }
@@ -224,7 +224,7 @@ sources:
   - { title: "Google Analytics: IP masking (not needed in GA4)", url: "https://support.google.com/analytics/answer/2763052" }
   - { title: "Google Analytics: Define internal traffic", url: "https://support.google.com/analytics/answer/10104470" }
   - { title: "Google Analytics: Data filters", url: "https://support.google.com/analytics/answer/10108813" }
-  - { title: "Google Analytics: Key events", url: "https://support.google.com/analytics/answer/13128484" }
+  - { title: "Google Analytics: Set up a key event (from a thank-you page view)", url: "https://support.google.com/analytics/answer/12966437" }
   - { title: "GA4 developer guide: Set parameters for all events (gtag set)", url: "https://developers.google.com/analytics/devguides/collection/ga4/event-parameters?client_type=gtag" }
   - { title: "GA4 developer guide: Recommended events (generate_lead)", url: "https://developers.google.com/analytics/devguides/collection/ga4/reference/events?client_type=gtag#generate_lead" }
   - { title: "GA4 developer guide: Measure page views", url: "https://developers.google.com/analytics/devguides/collection/ga4/views?client_type=gtag" }
@@ -249,7 +249,7 @@ Cookieless platform analytics covers what most marketing sites act on: visits, t
 
 ### Security
 
-Google's EU user consent policy covers the EEA, the UK and Switzerland. Consent defaults must reach the dataLayer before `config` or `event`, or they are ignored. For visitors in a listed region the more specific default wins, so give it every signal the global default sets.
+Google's EU user consent policy covers the EEA, the UK and Switzerland. Consent defaults must reach the dataLayer before `config` or `event`, or they are ignored. For visitors in a listed region the more specific default wins; Google doesn't say whether unset signals fall back, so give it every signal the global default sets.
 
 ```js
 window.dataLayer = window.dataLayer || [];
@@ -265,11 +265,11 @@ gtag('js', new Date());
 gtag('config', GA_ID);
 ```
 
-Vercel Web Analytics uses no cookies and identifies visitors by a request hash that resets daily; confirm for your jurisdiction whether that needs consent.
+Vercel Web Analytics uses no cookies and identifies visitors by a request hash that resets daily; whether that needs consent depends on the law that applies to you, so check with your counsel.
 
 ### Performance & latency
 
-gtag.js waits for both `load` and first-contentful-paint, so it never competes with the LCP resource; preconnect to its host so the late request is quick.
+web.dev advises firing non-essential tags after window load; this snippet also waits for first-contentful-paint, keeping gtag.js out of the critical load. Preconnect to its host so the late request is quick.
 
 ```js
 const painted = new Promise((resolve) => {
@@ -309,12 +309,3 @@ Vercel Web Analytics on Hobby includes 50,000 events a month and pauses collecti
 - Loading the consent banner through a tag manager, which delays it (web.dev).
 - Relying on GA4 IP rules for a remote team whose addresses change.
 - Copying the region list into several files, so the banner and the consent default drift apart.
-
-## Notes for reviewers
-
-- Check whether a region-scoped consent default overrides only the keys it sets or the whole default; the snippet sets every key in both defaults to be safe.
-- Granting analytics_storage by default outside the EEA, UK and Switzerland may still need consent under other laws; the consent-regions decision covers this, but confirm the default.
-- Confirm that a cookieless, hash-based tool needs no consent under ePrivacy rules in your target countries; the vendor says it aligns with regulator guidance but does not say "no banner needed".
-- The modelling thresholds come from the GA4 help article: 1,000 events a day with analytics_storage denied for 7 days, and 1,000 daily consented users on 7 of the previous 28 days.
-- "After load and first paint" is a field pattern, not a Google recommendation; web.dev advises firing non-essential tags after window load.
-- Confirm that a GA4 event created from `page_view` on the thank-you path can be marked as a key event; the key events article covers creating and marking events but not that case.

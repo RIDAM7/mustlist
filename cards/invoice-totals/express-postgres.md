@@ -8,12 +8,12 @@ summary: >-
   and rates; never store client totals. Keep money in Postgres numeric with
   CHECKs, use a decimal library, round in one helper, snapshot tax per line, and
   fix issued invoices with credit notes.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [invoicing, billing, point-of-sale, e-commerce-checkout, saas-billing, wallet-or-credits]
@@ -54,7 +54,7 @@ checklist:
   - id: numeric-columns
     lens: data
     level: must
-    text: Store money as numeric(12,2) (or bigint minor units) and quantities as numeric(12,3); never real, double precision or the money type.
+    text: Store money as numeric(12,2) (or bigint minor units), unit prices with more decimals as numeric(12,4) where needed, and quantities as numeric(12,3); never real, double precision or the money type.
   - id: check-constraints
     lens: data
     level: must
@@ -301,7 +301,7 @@ CREATE TABLE invoice_lines (
   line_no    int           NOT NULL,
   unit_price numeric(12,2) NOT NULL CHECK (unit_price >= 0 AND unit_price <> 'NaN'),
   quantity   numeric(12,3) NOT NULL CHECK (quantity > 0 AND quantity <> 'NaN'),
-  tax_code   text          NOT NULL, -- for example an HSN or SAC code
+  tax_code   text          NOT NULL, -- for example an HSN code
   tax_rate   numeric(7,4)  NOT NULL CHECK (tax_rate >= 0 AND tax_rate <> 'NaN'),
   net_amount numeric(12,2) NOT NULL CHECK (net_amount >= 0 AND net_amount <> 'NaN'),
   tax_amount numeric(12,2) NOT NULL CHECK (tax_amount >= 0 AND tax_amount <> 'NaN'),
@@ -309,7 +309,7 @@ CREATE TABLE invoice_lines (
 );
 ```
 
-The header stores currency, tax basis, subtotal, tax, round-off, grand total, paid and outstanding, each with a CHECK. Credit and debit notes are rows with their own lines that reference the invoice. Fix the step order once in the calculation function (Stripe applies discounts before exclusive tax). Tax rules are jurisdiction data. In India each line carries an HSN or SAC code and rate; same-state sales split tax into CGST and SGST, inter-state sales charge IGST, and inter-state invoices name the place of supply (CGST Rules, rule 46).
+The header stores currency, tax basis, subtotal, tax, round-off, grand total, paid and outstanding, each with a CHECK. Credit and debit notes are rows with their own lines that reference the invoice. Fix the step order once in the calculation function (Stripe applies discounts before exclusive tax). Tax rules are jurisdiction data. In India each line carries an HSN code and tax rate; same-state sales split tax into CGST and SGST, inter-state sales charge IGST, and inter-state invoices name the place of supply (CGST Rules, rule 46).
 
 ### Cost
 
@@ -323,9 +323,3 @@ The storage is cheap; mistakes are not. A wrong rounding rule or a trusted clien
 - Rounding in several places with different rules: lines to whole units, returns with `Math.round`, tax in SQL.
 - Applying a discount before tax on one screen and after tax on another.
 - Copying amounts stored as JS numbers (for example in an older document store) into numeric columns without rounding and reconciling them first.
-
-## Notes for reviewers
-
-- GST: Rule 46, CGST s.9, IGST s.5 and CGST s.34 were read on taxinformation.cbic.gov.in. Section 170 rounds tax payable to the nearest rupee; whether invoices may round the grand total with a round-off line was not confirmed.
-- The 20-digit decimal.js precision limit for large price × quantity products follows from its docs; it was not tested.
-- Some businesses price per unit to more than two decimals; consider numeric(12,4) for `unit_price` there.

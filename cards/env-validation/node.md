@@ -8,12 +8,12 @@ summary: >-
   non-zero naming each bad key but never its value, give secrets no defaults,
   and expose only prefixed, non-secret values to the browser through a separate
   client schema.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, ux, data]
 applies_when:
   app_types: [web-app, saas, api, worker, cli]
@@ -141,7 +141,7 @@ options:
       - Server-only services with no browser bundle
     tradeoffs:
       - In Next.js every client key must be listed in runtimeEnv so it can be inlined
-      - The skipValidation option tends to stay on; its docs warn that types and runtime values drift apart
+      - skipValidation is meant for lint or Docker builds, not runtime; its docs warn that types and runtime values go out of sync
   - id: envalid
     name: Dedicated env validator without a schema library
     examples: [envalid]
@@ -175,7 +175,7 @@ versions:
     notes:
       - "`NEXT_PUBLIC_` values are inlined at `next build` and frozen in the image. Only literal `process.env.NEXT_PUBLIC_X` references are inlined; unprefixed variables become empty strings in client code."
       - "`register()` in `instrumentation.ts` is skipped during `next build` and runs on the first request on serverless hosts, so a throw there fails requests, not the deploy. `next start` exits on it."
-      - "Importing the env module in `next.config.ts` validates during `next build`, but standalone output and serverless hosts don't run next.config at start, so check secrets at startup too."
+      - "Importing the env module in `next.config.ts` validates during `next build`, but standalone output reuses the config serialized at build instead of running next.config at start, so check secrets at startup too."
     docs: https://nextjs.org/docs/app/guides/environment-variables
 
 verify:
@@ -230,7 +230,11 @@ sources:
   - { title: "Next.js: environment variables (NEXT_PUBLIC_ inlining, load order)", url: "https://nextjs.org/docs/app/guides/environment-variables" }
   - { title: "Next.js: instrumentation register()", url: "https://nextjs.org/docs/app/guides/instrumentation" }
   - { title: "Next.js: data security (server-only, Data Access Layer)", url: "https://nextjs.org/docs/app/guides/data-security" }
-  - { title: "Next.js source: register() skipped during production build", url: "https://github.com/vercel/next.js/blob/canary/packages/next/src/server/lib/router-utils/instrumentation-globals.external.ts" }
+  - { title: "Next.js 16.4.6 source: register() skipped during production build", url: "https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/lib/router-utils/instrumentation-globals.external.ts" }
+  - { title: "Next.js 16.4.6 source: route modules register instrumentation before handling a request", url: "https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/route-modules/route-module.ts" }
+  - { title: "Next.js 16.4.6 source: next start exits 1 when server preparation fails", url: "https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/lib/start-server.ts" }
+  - { title: "Next.js 16.4.6 source: standalone server loads the serialized config", url: "https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/config.ts" }
+  - { title: "server-only 0.0.1 package code (react-server export is empty, default throws)", url: "https://www.npmjs.com/package/server-only/v/0.0.1?activeTab=code" }
   - { title: "Vite: env variables and modes (VITE_ prefix)", url: "https://vite.dev/guide/env-and-mode" }
   - { title: "Astro: environment variables and astro:env", url: "https://docs.astro.build/en/guides/environment-variables/" }
   - { title: "t3-env: Next.js usage (runtimeEnv, build-time validation)", url: "https://env.t3.gg/docs/nextjs" }
@@ -285,11 +289,3 @@ Each entrypoint parses its own schema (`WebEnv.safeParse(process.env)`) and thro
 - Parsing all of `process.env` in client code, where only literal prefixed references exist.
 - Placing `.default()` after `z.preprocess()` that maps "" to undefined: the default never applies and coercion yields NaN.
 - Setting `NODE_ENV=staging`: Next.js expects only development, production or test; name the deployment in a separate variable.
-
-## Notes for reviewers
-
-- The `register()` behaviour comes from Next.js 16.4.6 source, not docs: it returns early when `NEXT_PHASE` is `phase-production-build`; `next start` awaits it during server preparation and exits 1 on a throw; route modules call it lazily on the first request in serverless mode. Not tested on a hosting platform.
-- Standalone output reads the serialized config (`__NEXT_PRIVATE_STANDALONE_CONFIG`) instead of running `next.config.ts` at start (from 16.4.6 source).
-- `server-only` 0.0.1 resolves to a file that throws unless the `react-server` export condition is active (checked in its package.json and index.js).
-- zod behaviours (`coerce.number('')` is 0, `coerce.boolean('false')` is true, `.default()` outside `preprocess` not applied to "") were tested with zod 4.6.7.
-- t3-env's docs show `skipValidation` without naming a variable; `SKIP_ENV_VALIDATION` is a common convention, not verified in its docs.

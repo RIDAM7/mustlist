@@ -8,12 +8,12 @@ summary: >-
   canonical and og:image in generateMetadata. Serve robots.ts and a tagged,
   cached sitemap from one loader, escape JSON-LD, fail CI on bad metadata, ping
   IndexNow from production only.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [marketing-site, content-site, e-commerce, docs-site, saas-public-pages]
@@ -34,8 +34,8 @@ checklist:
   - id: unique-title-description
     lens: ux
     level: must
-    text: "Give every indexable page its own title (60 characters or less after `title.template` is applied) and description (160 or less), with no fallback to the site description."
-    why: Google truncates long titles and snippets; identical descriptions across pages are not useful in results.
+    text: "Give every indexable page its own title and description, with no fallback to the site description; house budget: 60 characters per title after `title.template`, 160 per description."
+    why: Google sets no length limit but truncates titles and snippets to fit the device; identical descriptions on every page aren't helpful.
   - id: og-image-complete
     lens: ux
     level: must
@@ -50,10 +50,11 @@ checklist:
     level: must
     text: "In `app/robots.ts`, repeat the `*` disallow list in every named crawler group (Googlebot, AI crawlers); a bot you block gets `Disallow: /` instead."
     why: Under RFC 9309 a crawler that matches a named group ignores the * group entirely.
-  - id: preview-disallow
+  - id: preview-noindex
     lens: security
     level: must
-    text: "Make `robots.ts` return `Disallow: /` for all agents unless the deployment is production (for example `VERCEL_ENV === 'production'`)."
+    text: "Keep previews out of search with deployment protection or an `X-Robots-Tag: noindex` header (Vercel adds it, except on branch custom domains); don't disallow them in robots.txt."
+    why: A robots.txt block hides the noindex header, so a linked preview URL can still be indexed.
   - id: sitemap-cached-tagged
     lens: performance
     level: must
@@ -63,7 +64,7 @@ checklist:
     lens: data
     level: must
     text: "Let upstream errors throw in the sitemap loader; never catch them and return an empty list."
-    why: A thrown revalidation keeps serving the last good data; an empty list is cached and published.
+    why: The ISR guide says a thrown revalidation keeps the last good data (test it for use cache); an empty list is cached and published.
   - id: sitemap-split-lastmod
     lens: data
     level: must
@@ -190,10 +191,10 @@ verify:
     lens: security
     type: unit
     check: In the production robots.txt, every named user-agent group has the same disallow list as the * group, except groups blocked with Disallow /.
-  - id: preview-blocked
+  - id: preview-noindex
     lens: security
     type: integration
-    check: A preview build serves robots.txt with Disallow / for all agents and sends no IndexNow request.
+    check: Every preview URL, including any branch custom domain, answers with 401 or an X-Robots-Tag noindex header, and a preview sends no IndexNow request.
   - id: json-ld-escape
     lens: security
     type: unit
@@ -230,7 +231,8 @@ sources:
   - { title: Next.js generateSitemaps, url: "https://nextjs.org/docs/app/api-reference/functions/generate-sitemaps" }
   - { title: Next.js opengraph-image and twitter-image, url: "https://nextjs.org/docs/app/api-reference/file-conventions/metadata/opengraph-image" }
   - { title: Next.js JSON-LD guide (escape < in JSON-LD), url: "https://nextjs.org/docs/app/guides/json-ld" }
-  - { title: "Next.js route.js (GET handlers with Cache Components)", url: "https://nextjs.org/docs/app/api-reference/file-conventions/route" }
+  - { title: "Next.js Route Handlers (sitemap.ts is a special Route Handler; GET with Cache Components)", url: "https://nextjs.org/docs/app/getting-started/route-handlers" }
+  - { title: "Next.js 16.5.0 source: sitemap output is a urlset, never a sitemap index", url: "https://github.com/vercel/next.js/blob/v16.5.0/packages/next/src/build/webpack/loaders/metadata/resolve-route-data.ts" }
   - { title: "Next.js ISR guide (errors keep the last good data)", url: "https://nextjs.org/docs/app/guides/incremental-static-regeneration" }
   - { title: Next.js Version 16 upgrade guide (async sitemap id), url: "https://nextjs.org/docs/app/guides/upgrading/version-16" }
   - { title: "Google: Block indexing with noindex (robots.txt hides noindex)", url: "https://developers.google.com/search/docs/crawling-indexing/block-indexing" }
@@ -254,6 +256,7 @@ sources:
   - { title: llms.txt proposal, url: "https://llmstxt.org/" }
   - { title: The Open Graph protocol, url: "https://ogp.me/" }
   - { title: Vercel system environment variables (VERCEL_ENV), url: "https://vercel.com/docs/environment-variables/system-environment-variables" }
+  - { title: "Vercel response headers (X-Robots-Tag noindex on previews)", url: "https://vercel.com/docs/headers/response-headers" }
 ---
 
 ## Why this approach
@@ -274,8 +277,7 @@ const PRIVATE = ['/api/', '/admin/']
 const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot']
 
 export default function robots(): MetadataRoute.Robots {
-  // VERCEL_ENV on Vercel; elsewhere use your host's flag, or production gets blocked too.
-  if (process.env.VERCEL_ENV !== 'production') return { rules: { userAgent: '*', disallow: '/' } }
+  // Previews stay crawlable: their noindex header or protection keeps them out of search.
   return {
     rules: [{ userAgent: '*', disallow: PRIVATE }, { userAgent: AI_BOTS, disallow: PRIVATE }],
     sitemap: `${SITE_URL}/sitemap.xml`,
@@ -337,13 +339,3 @@ A cached sitemap costs one query per revalidation instead of one per crawler fet
 - Calling IndexNow from `next build`, which runs before the deployment is live and on preview builds too.
 - Loading JSON-LD with `next/script`; it is data, so the docs use a native script tag.
 - A README that names a different sitemap data source than the code uses, so fixes land in the wrong loader.
-
-## Notes for reviewers
-
-- Google is not in the IndexNow FAQ's list of participating engines; no Google page says it ignores IndexNow.
-- The 60 and 160 character budgets are house limits; Google sets no hard limit and truncates by width.
-- That `sitemap.ts` follows the Cache Components rules for GET Route Handlers is inferred from the route and generateMetadata docs.
-- No `sitemapindex` output exists in the Next.js 16.4 package; recheck on new minors.
-- "A failed revalidation keeps the last good data" is stated in the ISR guide; confirm it holds for `use cache` entries invalidated by tag.
-- Vercel already sends `X-Robots-Tag: noindex` on preview deployments; a disallow-all robots.txt hides that header from crawlers. Decide whether previews should rely on deployment protection instead.
-- AI crawler names were checked against each vendor's page on 2026-12-05; Google's crawler page also mentions a planned shared AI-training token.

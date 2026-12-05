@@ -8,12 +8,12 @@ summary: >-
   before slow calls), keep personal replies ephemeral, and have your API act as
   the Discord user who clicked, via a linked account, never as the bot's owner
   or through disabled buttons.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data]
 applies_when:
   app_types: [discord-bot, community-tool, saas-companion-bot, game-companion-bot]
@@ -58,7 +58,7 @@ checklist:
   - id: api-authorizes
     lens: security
     level: must
-    text: Authorize every action in the API against the mapped user (owns the team, may transfer or promote); hidden or disabled buttons and command permissions only shape the UI.
+    text: Authorize every action in the API against the mapped user (owns the team, may transfer or promote); hidden or disabled buttons and Discord command permissions don't protect your app's own data.
     why: Anyone who can see a public message can press its buttons, and server admins can change who may use a command.
   - id: validate-inputs
     lens: security
@@ -118,7 +118,7 @@ decisions:
   - id: staff-commands
     question: Are some commands meant for server staff only?
     options:
-      - { id: staff-only, label: "Yes: hide them with default_member_permissions and still check rights in the API" }
+      - { id: staff-only, label: "Yes: hide them with default_member_permissions and still check app rights in the API" }
       - { id: everyone, label: "No: every member may run every command" }
     default: everyone
   - id: component-state
@@ -235,8 +235,10 @@ sources:
   - { title: "Discord: OAuth2 (identify scope, state)", url: "https://docs.discord.com/developers/topics/oauth2" }
   - { title: "Discord API reference: Snowflakes", url: "https://docs.discord.com/developers/reference#snowflakes" }
   - { title: "discord.js guide: Registering commands", url: "https://discordjs.guide/legacy/app-creation/deploying-commands" }
-  - { title: "discord.js guide: Slash command permissions", url: "https://discordjs.guide/slash-commands/permissions" }
-  - { title: "discord.js guide: Modals", url: "https://discordjs.guide/guide/interactions/modals" }
+  - { title: "discord.js guide: Slash command permissions", url: "https://discordjs.guide/legacy/slash-commands/permissions" }
+  - { title: "discord.js guide: Autocomplete (can't be deferred)", url: "https://discordjs.guide/legacy/slash-commands/autocomplete" }
+  - { title: "discord.js guide: Modals", url: "https://discordjs.guide/legacy/interactions/modals" }
+  - { title: "discord.js 14.28.1 source: ModalBuilder (action rows deprecated for labels)", url: "https://github.com/discordjs/discord.js/blob/14.28.1/packages/builders/src/interactions/modals/Modal.ts" }
   - { title: "discord.js docs: InteractionReplyOptions", url: "https://discord.js.org/docs/packages/discord.js/14.28.1/InteractionReplyOptions:Interface" }
   - { title: "discord.js docs: Client (clientReady, destroy)", url: "https://discord.js.org/docs/packages/discord.js/14.28.1/Client:Class" }
   - { title: "discord.js 14.22.0 release notes", url: "https://github.com/discordjs/discord.js/releases/tag/14.22.0" }
@@ -300,16 +302,6 @@ Link accounts through Discord OAuth2 with the `identify` scope and a `state` val
 - Reading `interaction.member` in DMs, where only `interaction.user` is set.
 - Keying users by username or display name instead of the snowflake id.
 - Sharing one Discord application between development and production, so a development deploy can replace production's global commands.
-- Running two copies of the bot on one token (an extra replica or overlapping deploys), so both handle each interaction and one fails with 40060.
+- Running two copies of the bot on one token (an extra replica or overlapping deploys); community reports describe both handling an interaction and one failing with 40060 (already acknowledged).
 - Logging raw interaction payloads, which include a token that can post follow-ups for 15 minutes.
 - Leaving component collectors without a `time` limit, so listeners outlive their buttons.
-
-## Notes for reviewers
-
-- Two processes on one token both receiving each interaction comes from community reports, not Discord's docs.
-- "Autocomplete can't be deferred" comes from the discord.js guide; Discord's docs list no deferred autocomplete response.
-- The discord.js release that added `LabelBuilder` and deprecated text-input action rows wasn't pinned down (around 14.22 to 14.24, with @discordjs/builders 1.12 or later); `ephemeral` was deprecated in 14.17.0 and `fetchReply` at an unconfirmed later release.
-- The discord.js permissions guide tells bots not to re-implement Discord's command permissions; this card's server-side checks cover the app's own data (team ownership), which Discord doesn't know about.
-- Discord doesn't document whether it checks a returned custom_id against the original message, so the card treats it as untrusted.
-- `allowedMentions` on interaction replies wasn't tested here.
-- Discord's developer docs now live on docs.discord.com (301 from discord.com/developers/docs).

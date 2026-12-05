@@ -5,15 +5,15 @@ topic: team-invites
 stack: [express, postgres, drizzle, typescript]
 summary: >-
   Give each invite a 32-byte random token stored only as a SHA-256 hash, a
-  7-day expiry, and the role and teams it grants. Accept in one transaction with
+  default 7-day expiry, and the role and teams it grants. Accept in one transaction with
   a conditional update so each link works once, cap roles at what the inviter
   may grant, and never log links.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [saas, b2b-saas, internal-tool, dashboard]
@@ -31,7 +31,7 @@ checklist:
     lens: security
     level: must
     text: Make each invite token 32 random bytes from `crypto.randomBytes`, store only its SHA-256 hash, and return the full link once, in the create or resend response.
-    why: A plaintext token in the database or the invite list lets anyone who can read either accept the invite. OWASP says a fast hash suffices for random tokens.
+    why: Anyone who can read a plaintext token in the database or invite list can accept the invite. A fast hash suffices, as OWASP says of random session verifiers.
   - id: expiry-revoke-rotate
     lens: security
     level: must
@@ -255,6 +255,7 @@ sources:
   - { title: express-rate-limit data stores (memory store is per instance), url: "https://express-rate-limit.mintlify.app/reference/stores" }
   - { title: Drizzle ORM Transactions, url: "https://orm.drizzle.team/docs/transactions" }
   - { title: drizzle-orm 0.44.0 release notes (DrizzleQueryError), url: "https://github.com/drizzle-team/drizzle-orm/releases/tag/0.44.0" }
+  - { title: "drizzle-orm 0.44.0 source: DrizzleQueryError keeps the driver error on cause", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.44.0/drizzle-orm/src/errors/index.ts" }
   - { title: Better Auth organization plugin (invitations), url: "https://better-auth.com/docs/plugins/organization" }
 ---
 
@@ -318,10 +319,3 @@ Invite emails are cheap, but an invite form that mails any address is a spam cha
 - Deleting accepted or revoked invites, losing the record of who invited whom with which role.
 - Leaving pending invites active after the inviter is removed or loses the right to grant those roles.
 - Rate-limiting accept but not resend, so one invite can flood its recipient's inbox.
-
-## Notes for reviewers
-
-- "A fast hash suffices for random tokens" comes from the OWASP Session Management Cheat Sheet, which says it about random session verifiers; the Forgot Password Cheat Sheet only says to store tokens "in a secure manner".
-- The 7-day default comes from the maintainer's apps; Better Auth defaults to 48 hours. No standard sets an invite lifetime.
-- The `err.cause` location of the driver error is from community answers; the 0.44.0 release notes say only that `DrizzleQueryError` wraps driver errors.
-- The pre-hijacking item is reasoning applied to invites from the cited paper, which studies sign-up flows, not invites specifically.

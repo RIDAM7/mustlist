@@ -8,12 +8,12 @@ summary: >-
   claim each slot with a unique (job, slot) row so repeated or overlapping
   triggers do nothing, update records conditionally, compute slots in an IANA
   zone, and alert when a slot has no successful run.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [web-app, saas, api, marketplace, internal-tool]
@@ -55,7 +55,7 @@ checklist:
   - id: dst-days
     lens: data
     level: should
-    text: Keep local slots out of the DST change window (often 01:00-03:00), or decide and test what runs on the day a time is skipped and the day it repeats.
+    text: Keep local slots out of the hour each zone's DST change skips or repeats (look it up in the zone's tz rules), or decide and test what runs on the day a time is skipped and the day it repeats.
     why: Croner 11 runs a skipped fixed time right after the gap and a repeated one once; node-cron also runs a repeated hour once.
   - id: overlap-policy
     lens: performance
@@ -182,7 +182,7 @@ versions:
   - package: graphile-worker
     range: ">=0.18.0 <0.19.0"
     notes:
-      - "Crontab times are UTC only. Without `?fill=`, missed slots are dropped; with it, every missed slot in the window runs."
+      - "Crontab times are UTC only. Without `?fill=`, missed slots are dropped; with it, every missed slot in the window runs, but only for entries the worker already knew."
       - "Give each crontab entry a stable `id`; changing it can run a slot twice."
     docs: https://worker.graphile.org/docs/cron
     context7: https://context7.com/graphile/worker
@@ -248,6 +248,7 @@ verify:
 
 sources:
   - { title: "pg-boss: Scheduling (tz, key, missed, cron monitor)", url: "https://pgboss.io/api/scheduling" }
+  - { title: "pg-boss 12.31.0 release notes (missed option: skip or once)", url: "https://github.com/timgit/pg-boss/releases/tag/12.31.0" }
   - { title: "Graphile Worker: Recurring tasks (crontab, fill, identifiers)", url: "https://worker.graphile.org/docs/cron" }
   - { title: "BullMQ: Job Schedulers", url: "https://docs.bullmq.io/guide/job-schedulers" }
   - { title: "BullMQ: Migrate from v5 to v6 (repeatable jobs removed)", url: "https://docs.bullmq.io/guide/migrations/migrate-from-v5-to-v6" }
@@ -320,11 +321,3 @@ A queue's scheduler reuses the worker you already pay for. A platform cron that 
 - Treating a platform's no-overlap rule as dedupe: Render and Railway prevent overlap, but a manual run, a retry or a doubled trigger still repeats a slot.
 - Baking a system crontab into the app image, so every replica runs it.
 - Wrapping a whole sweep in one transaction, so a crash at the end rolls back every record and blocks other writers meanwhile.
-
-## Notes for reviewers
-
-- pg-boss `missed` first appears in the 12.31.0 type definitions; no release note was found to confirm the version.
-- BullMQ docs don't say which zone a pattern without `tz` uses; the card only says to always pass `tz`.
-- Graphile Worker `fill` applies only to tasks the worker already knew about; not stated in the card.
-- "01:00-03:00" is a rule of thumb: some zones change at midnight or at other hours.
-- Render's docs don't say whether a cron run missed during an outage is replayed.

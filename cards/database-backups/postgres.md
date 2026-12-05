@@ -8,12 +8,12 @@ summary: >-
   another account that a scheduled drill restores. Export a tenant with COPY CSV
   from one REPEATABLE READ snapshot, driven by a table registry that fails on
   unlisted tables.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, data, cost]
 applies_when:
   app_types: [saas, b2b-saas, web-app, api]
@@ -80,7 +80,7 @@ checklist:
   - id: human-vs-restore
     lens: security
     level: must
-    text: "Keep human exports apart from restore dumps: neutralise cells starting with = + - @, tab, CR or LF and add a UTF-8 BOM only in files meant for spreadsheets."
+    text: "Keep human exports apart from restore dumps: neutralise cells starting with = + - @, tab, CR or LF, and add a UTF-8 BOM (common practice) only in files meant for spreadsheets."
     why: OWASP warns spreadsheets run such cells as formulas, while a restore dump must load back unchanged.
   - id: stream-copy
     lens: performance
@@ -91,7 +91,7 @@ checklist:
     lens: performance
     level: should
     text: Run dumps off-peak as a read-only role over a direct (unpooled) connection, with a pg_dump whose major version is at least the server's.
-    why: pg_dump refuses newer servers, and a long-running snapshot delays VACUUM cleanup on busy tables.
+    why: pg_dump refuses newer servers, and VACUUM can't remove rows a long-running snapshot may still see.
   - id: retention-lifecycle
     lens: cost
     level: should
@@ -190,7 +190,7 @@ versions:
   - package: pg-copy-streams
     range: ">=7.0.0 <8.0.0"
     notes:
-      - "`client.query(copyTo(sql))` returns a readable stream; consume it with `pipeline` from `node:stream/promises` so errors reject. Not with `pool.query` or the native bindings."
+      - "`client.query(copyTo(sql))` returns a readable stream; consume it with `pipeline` from `node:stream/promises` so errors reject. Not with the native bindings."
       - "Chunks don't line up with rows; parse with a streaming CSV parser before counting or transforming rows."
     docs: https://github.com/brianc/node-pg-copy-streams
 
@@ -248,10 +248,12 @@ sources:
   - { title: "PostgreSQL: Transaction isolation (Read Committed, Repeatable Read)", url: "https://www.postgresql.org/docs/current/transaction-iso.html" }
   - { title: "PostgreSQL: Continuous archiving and point-in-time recovery", url: "https://www.postgresql.org/docs/current/continuous-archiving.html" }
   - { title: "PostgreSQL: Sequence manipulation functions (setval)", url: "https://www.postgresql.org/docs/current/functions-sequence.html" }
+  - { title: "PostgreSQL 18.7 source: COPY FROM builds defaults (nextval) only for columns missing from the input", url: "https://github.com/postgres/postgres/blob/REL_18_7/src/backend/commands/copyfrom.c" }
+  - { title: "PostgreSQL: Routine vacuuming (rows still visible to other transactions are kept)", url: "https://www.postgresql.org/docs/current/routine-vacuuming.html" }
   - { title: "PostgreSQL: Binary data types (bytea hex format)", url: "https://www.postgresql.org/docs/current/datatype-binary.html" }
   - { title: "node-postgres: Utilities (escapeLiteral, escapeIdentifier)", url: "https://node-postgres.com/apis/utilities" }
   - { title: "node-postgres: Transactions", url: "https://node-postgres.com/features/transactions" }
-  - { title: "pg-copy-streams README", url: "https://github.com/brianc/node-pg-copy-streams" }
+  - { title: "pg-copy-streams 7.0.0 README (pure JavaScript client only, rows cut across chunks)", url: "https://github.com/brianc/node-pg-copy-streams/blob/v7.0.0/README.md" }
   - { title: "yazl README (automatic ZIP64)", url: "https://github.com/thejoshwolfe/yazl" }
   - { title: "OWASP: CSV Injection", url: "https://community.owasp.org/attacks/CSV_Injection" }
   - { title: "Neon: History window (restore window per plan)", url: "https://neon.com/docs/postgres/backup-restore/history-window" }
@@ -308,11 +310,3 @@ Logical dumps compress well, so a few weeks of daily copies of a small SaaS data
 - Skipping setval after a CSV restore, so the next insert fails on a duplicate key.
 - Drills that run pg_restore without `--exit-on-error`, so a half-failed restore looks fine.
 - Archives with customer data stored unencrypted, readable by anyone with bucket access.
-
-## Notes for reviewers
-
-- The NULL-versus-empty-text failure (17 of 27 tables refused to load) is field evidence from the maintainer's apps, not from documentation.
-- "COPY FROM does not advance identity sequences" is inferred from the COPY page's "like OVERRIDING SYSTEM VALUE"; confirm on Postgres 15-19.
-- Adding a UTF-8 BOM so spreadsheet apps detect UTF-8 is field practice; that a BOM would break `HEADER MATCH` is inferred, not documented.
-- "A long snapshot delays VACUUM cleanup" is general Postgres behaviour not checked against a specific docs page.
-- Only pg-copy-streams 7.x was checked (7.0.0 is a maintenance release); its docs link is the repository README.

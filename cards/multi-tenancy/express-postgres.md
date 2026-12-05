@@ -8,12 +8,12 @@ summary: >-
   composite (tenant_id, id) foreign keys. Take the tenant only from the verified
   session, re-check membership on every request, answer every refusal with the
   same 404, and back app filters with forced Postgres RLS.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [saas, b2b-saas, web-app, public-api]
@@ -259,6 +259,8 @@ sources:
   - { title: PostgreSQL CREATE VIEW (security_invoker), url: "https://www.postgresql.org/docs/current/sql-createview.html" }
   - { title: node-postgres Transactions, url: "https://node-postgres.com/features/transactions" }
   - { title: Drizzle ORM Row-Level Security, url: "https://orm.drizzle.team/docs/rls" }
+  - { title: "drizzle-orm 0.36.0 release notes (enableRLS, pgPolicy)", url: "https://github.com/drizzle-team/drizzle-orm/releases/tag/0.36.0" }
+  - { title: "drizzle-orm 0.45.2 source: node-postgres transaction() runs on one pool client", url: "https://github.com/drizzle-team/drizzle-orm/blob/0.45.2/drizzle-orm/src/node-postgres/session.ts" }
   - { title: Drizzle ORM Indexes and Constraints, url: "https://orm.drizzle.team/docs/indexes-constraints" }
   - { title: Express 5 Router options (mergeParams), url: "https://expressjs.com/en/5x/api/express/" }
   - { title: Express 5 router.param, url: "https://expressjs.com/en/5x/api/router/" }
@@ -319,7 +321,7 @@ CREATE POLICY tenant_isolation ON invoice_lines
   USING (tenant_id = current_setting('app.tenant_id')::uuid);
 ```
 
-A policy with only `USING` also checks inserted and updated rows, so a write into another tenant fails. With no tenant set, `current_setting` raises an error, which fails closed. Tenants, users, memberships and sessions are read before the tenant is known, so classify them as global and keep them out of the tenant policy. Plan offboarding as export and delete by tenant_id.
+A policy with only `USING` also checks inserted and updated rows, so a write into another tenant fails. With no tenant set, `current_setting` raises an error; a connection that set it in an earlier transaction may return an empty string, which the `::uuid` cast rejects. The pooled-connection test checks that both fail closed. Tenants, users, memberships and sessions are read before the tenant is known, so classify them as global and keep them out of the tenant policy. Plan offboarding as export and delete by tenant_id.
 
 ### Cost
 
@@ -334,10 +336,3 @@ Shared tables cost one database however many tenants sign up, and RLS adds littl
 - Treating random UUIDs as access control; OWASP calls them defense in depth only.
 - Returning raw database errors, whose detail can echo another tenant's values.
 - Search indexes, analytics copies or exports built across all tenants and filtered only in the UI.
-
-## Notes for reviewers
-
-- Drizzle's RLS docs do not mention FORCE ROW LEVEL SECURITY; whether drizzle-kit can emit it was not checked, so the card says to add it in a custom migration.
-- `.enableRLS()` (0.36+) and its v1 replacement `pgTable.withRLS` come from the 0.36.0 release notes and the current (v1) docs; v1 was still a release candidate on npm (latest 0.45.4).
-- The claim that `db.transaction()` uses one pooled client comes from drizzle-orm 0.45.2 source (`node-postgres/session.ts`), not from the docs.
-- After a transaction-local `set_config` ends, `current_setting` on that session may return an empty string instead of raising an error; either way the `::uuid` cast fails closed. Not in the docs; confirm on the target Postgres version.

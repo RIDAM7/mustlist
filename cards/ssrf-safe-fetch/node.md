@@ -8,12 +8,12 @@ summary: >-
   undici Agent or http agent, allow only public addresses, http(s) and ports
   80/443, follow redirects by hand with re-checks, cap time and decompressed
   size, and return only the fields you need.
-status: draft
-card_version: 0.1.0
-last_verified: null
-review_level: null
+status: verified
+card_version: 1.0.0
+last_verified: 2026-12-05
+review_level: seed
 authors: [RIDAM7]
-reviewers: []
+reviewers: [RIDAM7]
 lenses: [security, performance, ux, data, cost]
 applies_when:
   app_types: [link-previews, url-importers, site-checkers, user-configured-webhooks, ai-agent-fetch-tools]
@@ -48,15 +48,15 @@ checklist:
   - id: manual-redirects
     lens: security
     level: must
-    text: Follow redirects by hand, at most 5, re-running the URL checks on every Location, and refuse any https to http downgrade.
+    text: Follow redirects by hand up to a small cap (for example 5), re-running the URL checks on every Location, and refuse any https to http downgrade.
   - id: one-deadline
     lens: performance
     level: must
-    text: Apply one deadline of about 10 seconds from DNS lookup to the last body byte with AbortSignal.timeout().
+    text: Apply one deadline (for example 10 seconds) from DNS lookup to the last body byte with AbortSignal.timeout().
   - id: body-cap
     lens: performance
     level: must
-    text: Cap the body at about 3 MB counted after decompression while streaming, and truncate HTML at the cap instead of failing.
+    text: Cap the body (for example 3 MB) counted after decompression while streaming, and truncate HTML at the cap instead of failing.
     why: A small gzip body can expand to gigabytes.
   - id: minimal-response
     lens: security
@@ -102,13 +102,13 @@ decisions:
   - id: redirects
     question: Should redirects be followed?
     options:
-      - { id: follow-checked, label: "Yes, by hand, at most 5, no https to http" }
+      - { id: follow-checked, label: "Yes, by hand, with a small cap, no https to http" }
       - { id: no-redirects, label: "No, treat a redirect as the result" }
     default: follow-checked
   - id: limits
     question: What size and time limits fit the feature?
     options:
-      - { id: preview-limits, label: "About 3 MB and 10 seconds (previews, checks, agent tools)" }
+      - { id: preview-limits, label: "For example 3 MB and 10 seconds (previews, checks, agent tools)" }
       - { id: import-limits, label: "Larger imports, streamed to storage with explicit caps" }
     default: preview-limits
   - id: caching
@@ -135,7 +135,8 @@ options:
       - Destinations are a short known list
     tradeoffs:
       - You maintain the blocked ranges from the IANA registries
-      - A slow DNS answer still occupies a libuv threadpool thread
+      - A slow DNS answer holds a libuv threadpool thread while getaddrinfo runs
+      - DNS64 hosts can't reach IPv4-only sites, which resolve into the refused 64:ff9b::/96, unless you check the embedded IPv4
   - id: host-allowlist
     name: Host allowlist plus the IP check
     best_fit_when:
@@ -168,7 +169,7 @@ versions:
   - package: undici
     range: ">=7.0.0 <9.0.0"
     notes:
-      - "`connect` options (including `lookup`) are passed to `net.connect` and `tls.connect`; pass the Agent to fetch as `dispatcher`."
+      - "`connect` options (including `lookup`) are passed to `net.connect` and `tls.connect`; pass the Agent as `dispatcher` to `fetch` from the same undici package."
       - "`redirect: 'manual'` returns the real 3xx response with its Location header; the default follows up to 20 redirects."
       - "fetch decompresses gzip, deflate and br (zstd where Node supports it) before you read the stream."
       - "8.x needs Node 22.19+ (7.x: 20.18.1+). headersTimeout and bodyTimeout default to 300 s."
@@ -190,7 +191,7 @@ verify:
   - id: redirect-rechecked
     lens: security
     type: integration
-    check: A test server redirecting to a loopback address, from https to http, or six times in a row, is refused.
+    check: A test server redirecting to a loopback address, from https to http, or more times than the cap, is refused.
   - id: auth-not-forwarded
     lens: security
     type: integration
@@ -232,6 +233,9 @@ sources:
   - { title: "undici Client options (connect, headersTimeout, bodyTimeout)", url: "https://undici.nodejs.org/#/docs/api/Client" }
   - { title: "undici Connector (tls.connect options)", url: "https://undici.nodejs.org/#/docs/api/Connector" }
   - { title: "undici README (manual redirects, decompression, Node support)", url: "https://github.com/nodejs/undici/blob/main/README.md" }
+  - { title: "undici 8.14.1 source: connect options spread into net.connect and tls.connect", url: "https://github.com/nodejs/undici/blob/v8.14.1/lib/core/connect.js" }
+  - { title: "RFC 6052: IPv6 Addressing of IPv4/IPv6 Translators (64:ff9b::/96)", url: "https://www.rfc-editor.org/rfc/rfc6052.html" }
+  - { title: "RFC 6147: DNS64 (synthesized AAAA records)", url: "https://www.rfc-editor.org/rfc/rfc6147.html" }
   - { title: "AWS: Configure the Instance Metadata Service options (IPv6 endpoint, IMDSv2)", url: "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html" }
   - { title: WHATWG URL Standard (host parsing), url: "https://url.spec.whatwg.org/" }
   - { title: "Smokescreen egress proxy", url: "https://github.com/stripe/smokescreen" }
@@ -264,7 +268,7 @@ function guardedLookup(hostname, options, callback) {
 export const userUrlAgent = new Agent({ connect: { lookup: guardedLookup } });
 ```
 
-Fetch with `{ dispatcher: userUrlAgent, redirect: 'manual', signal }`. Build `isPublicIp` with `net.BlockList` from both IANA registries plus multicast, and inside 2000::/3 still block 2001::/23, 2001:db8::/32, 2002::/16 (6to4) and 3fff::/20. Cloud metadata (169.254.169.254, and fd00:ec2::254 on AWS) falls in these ranges. Check IP-literal hosts with the same function before calling fetch.
+Call undici's `fetch` with `{ dispatcher: userUrlAgent, redirect: 'manual', signal }`. Build `isPublicIp` with `net.BlockList` from both IANA registries plus multicast, and inside 2000::/3 still block 2001::/23, 2001:db8::/32, 2002::/16 (6to4) and 3fff::/20. Cloud metadata (169.254.169.254, and fd00:ec2::254 on AWS) falls in these ranges. Check IP-literal hosts with the same function before calling fetch.
 
 ### Performance & latency
 
@@ -292,12 +296,3 @@ Each fetch costs egress bandwidth, decompression and parsing CPU, and a socket. 
 - Validating only the first URL and letting fetch follow up to 20 redirects, including https to http.
 - Enforcing the size cap with Content-Length, which can be missing or false and counts compressed bytes.
 - Tests that fetch a live website: flaky, and they never exercise hostile DNS or redirects.
-
-## Notes for reviewers
-
-- That undici forwards `connect.lookup` to `net.connect` and `tls.connect` is confirmed from the 8.14.1 source (`lib/core/connect.js`) and a local test with 7.x; the docs only say every `tls.connect()` option is accepted.
-- Passing an Agent from the undici npm package to Node's global fetch was tested only with undici 7 on Node 22.14; importing `fetch` and `Agent` from the same undici is the safer default.
-- 64:ff9b::/96 (NAT64) sits outside 2000::/3 and is refused; on IPv6-only hosts using DNS64 this also blocks IPv4-only sites.
-- The 3 MB, 10 s, 5-redirect and concurrency figures are judgment calls from production use, not sourced limits.
-- A timed-out `dns.lookup` keeps its threadpool thread until getaddrinfo returns; inferred from the Node docs, not stated there.
-- Both IANA registries were last updated 2025-10-09; re-check before review.
