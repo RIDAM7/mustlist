@@ -49,6 +49,13 @@ describe('matching', () => {
     expect(topicsForFeature('rate limiting', library.topics)[0]).toBe('rate-limiting');
     expect(topicsForFeature('file-uploads', library.topics)[0]).toBe('file-uploads');
     expect(topicsForFeature('cachet theme', library.topics)).toEqual([]);
+    // Everyday words for the newer topics.
+    expect(topicsForFeature('cron jobs', library.topics)[0]).toBe('scheduled-jobs');
+    expect(topicsForFeature('RBAC for admins', library.topics)[0]).toBe('roles-permissions');
+    expect(topicsForFeature('Sign in with Google', library.topics)[0]).toBe('oauth-login');
+    expect(topicsForFeature('invoice numbers', library.topics)[0]).toBe('document-numbering');
+    expect(topicsForFeature('PDF invoice', library.topics)[0]).toBe('pdf-generation');
+    expect(topicsForFeature('multi-tenant SaaS', library.topics)[0]).toBe('multi-tenancy');
   });
 });
 
