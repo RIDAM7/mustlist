@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
-import { BASE_PATH } from '@mustlist/schema/constants';
+import { BASE_PATH, PROXY_HEADER } from '@mustlist/schema/constants';
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -51,7 +51,17 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        // Keep the vercel.app copy out of search results. Requests that come through
+        // ridamagrawal.com also carry the vercel.app Host, so the proxy header decides.
+        source: '/:path*',
+        has: [{ type: 'host', value: '.+\\.vercel\\.app' }],
+        missing: [{ type: 'header', key: PROXY_HEADER }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+    ];
   },
 };
 

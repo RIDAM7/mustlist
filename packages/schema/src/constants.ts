@@ -185,3 +185,10 @@ export const BASE_PATH = '/library';
 export const DEFAULT_SITE_URL = 'https://ridamagrawal.com';
 export const PRODUCT_NAME = 'Mustlist';
 export const REPO_URL = 'https://github.com/RIDAM7/mustlist';
+
+/**
+ * Request header that ridamagrawal.com's routing rule sets when it passes /library to this
+ * project's vercel.app host. Both routes arrive with the same Host, so this header is the only
+ * way to tell them apart: a request without it reached the vercel.app copy directly.
+ */
+export const PROXY_HEADER = 'x-mustlist-proxy';
