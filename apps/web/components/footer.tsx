@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { BASE_PATH, LICENSE_CONTENT_URL } from '@/lib/site';
 
 const CODE_LICENSE_URL = 'https://opensource.org/license/mit';
+/** The domain's privacy page, on the portfolio: one page for the site and the library. */
+const PRIVACY_URL = 'https://ridamagrawal.com/privacy';
 
 /** Small and quiet: How it works, Activity, About, Connect, llms.txt, API, licences. */
 export function Footer() {
@@ -31,7 +33,7 @@ export function Footer() {
         </nav>
         <span className="w-full text-xs">
           Cards <a href={LICENSE_CONTENT_URL}>CC BY 4.0</a> · Code{' '}
-          <a href={CODE_LICENSE_URL}>MIT</a>
+          <a href={CODE_LICENSE_URL}>MIT</a> · <a href={PRIVACY_URL}>Privacy</a>
         </span>
       </div>
     </footer>

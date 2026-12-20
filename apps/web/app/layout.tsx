@@ -7,6 +7,7 @@ import { ToastProvider } from '@/components/toast';
 import { TopBar } from '@/components/top-bar';
 import { ViewerProvider } from '@/components/viewer';
 import { SiteAnalytics } from '@/components/site-analytics';
+import { GoogleAnalytics } from '@/components/ga4';
 import { SkipLink } from '@/components/skip-link';
 import { getPerson, toProposalSummary, toRequestSummary } from '@/lib/community';
 import { loadCommunity } from '@/lib/community/load';
@@ -71,6 +72,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
           </ViewerProvider>
         </ToastProvider>
         <SiteAnalytics />
+        <GoogleAnalytics />
       </body>
     </html>
   );

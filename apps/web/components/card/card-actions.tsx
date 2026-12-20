@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { track } from '@vercel/analytics';
 import { BASE_PATH } from '@mustlist/schema/constants';
+import { COPY_FOR_AGENT_EVENT, trackEvent } from '@/lib/ga4';
 import { Icon } from '../icons';
 import { Menu, type MenuItem } from '../overlay';
 import { useCopy } from '../toast';
@@ -24,8 +25,9 @@ export function CardActions({
   const copy = useCopy();
   const router = useRouter();
   const copyCard = () => {
-    // Recorded only on Vercel plans with custom events; elsewhere it is dropped.
+    // Vercel records it only on plans with custom events; GA4 always, as the key event.
     track('Copy for agent', { card: id });
+    trackEvent(COPY_FOR_AGENT_EVENT, { card_id: id });
     void copy(message, 'Copied · card + verify checks, as markdown');
   };
 
