@@ -185,6 +185,21 @@ export const BASE_PATH = '/library';
 export const DEFAULT_SITE_URL = 'https://ridamagrawal.com';
 export const PRODUCT_NAME = 'Mustlist';
 export const REPO_URL = 'https://github.com/RIDAM7/mustlist';
+/** The npm package with the CLI and the local MCP server. */
+export const NPM_URL = 'https://www.npmjs.com/package/mustlist';
+
+/**
+ * Mustlist's maintainer, as ridamagrawal.com describes them. The site's structured data names
+ * cards by this GitHub handle, and Mustlist's founder, by the portfolio's Person node
+ * (`personId`), so search engines and assistants resolve all three to one person. The node is
+ * referenced, never redefined here: its `sameAs` lives on ridamagrawal.com.
+ */
+export const MAINTAINER = {
+  github: 'RIDAM7',
+  name: 'Ridam Agrawal',
+  url: 'https://ridamagrawal.com',
+  personId: 'https://ridamagrawal.com/#person',
+} as const;
 
 /**
  * Request header that ridamagrawal.com's routing rule sets when it passes /library to this

@@ -13,7 +13,7 @@ import { countComments, mostWanted, requestProposalMeta } from '@/lib/community'
 import { loadCommunity } from '@/lib/community/load';
 import { getIndex, getStacks, getTopics } from '@/lib/data';
 import { formatShortDate } from '@/lib/format';
-import { breadcrumbJsonLd, collectionJsonLd } from '@/lib/seo';
+import { breadcrumbJsonLd, collectionJsonLd, libraryOrganizationJsonLd } from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME, SITE_PITCH, SITE_TAGLINE } from '@/lib/site';
 import { CARD_STATUS, REQUEST_STATUS } from '@/lib/status';
 import { topicLine, topicName } from '@/lib/topics';
@@ -61,6 +61,7 @@ export default async function LibraryHome() {
 
   return (
     <>
+      <JsonLd data={libraryOrganizationJsonLd()} />
       <JsonLd data={collectionJsonLd(`${SITE_NAME} library`, LIBRARY_URL, cards)} />
       <JsonLd data={breadcrumbJsonLd([{ name: 'Library', url: LIBRARY_URL }])} />
 

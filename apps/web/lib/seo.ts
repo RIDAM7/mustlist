@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { PUBLIC_STATUSES, type Status } from '@mustlist/schema/constants';
+import { MAINTAINER, NPM_URL, PUBLIC_STATUSES, type Status } from '@mustlist/schema/constants';
 import type { CardIndexEntry, CardJSON } from '@mustlist/schema/types';
 import { stackTitle, topicTitle } from '@mustlist/schema/site';
-import { LIBRARY_URL, LICENSE_CONTENT_URL, SITE_NAME, SITE_URL } from './site';
+import { LIBRARY_URL, LICENSE_CONTENT_URL, REPO_URL, SITE_NAME, SITE_PITCH } from './site';
 
 /** Only verified and stale cards may be indexed; drafts and proposals are `noindex, follow`. */
 export function isIndexable(status: Status): boolean {
@@ -65,6 +65,42 @@ export function cardPageTitle(card: Pick<CardJSON, 'title' | 'status'>): string 
   return candidates.find((title) => title.length <= 60) ?? card.title;
 }
 
+/** Mustlist's own node. Every page names it as publisher by this `@id`; the home page describes it. */
+export const LIBRARY_ORG_ID = `${LIBRARY_URL}#organization`;
+const LIBRARY_SITE_ID = `${LIBRARY_URL}#website`;
+
+const publisherRef = {
+  '@type': 'Organization',
+  '@id': LIBRARY_ORG_ID,
+  name: SITE_NAME,
+  url: LIBRARY_URL,
+};
+
+const maintainerRef = {
+  '@type': 'Person',
+  '@id': MAINTAINER.personId,
+  name: MAINTAINER.name,
+  url: MAINTAINER.url,
+};
+
+/** A card author: the maintainer's Person node, or a contributor's GitHub profile. */
+export function authorJsonLd(handle: string) {
+  return handle.toLowerCase() === MAINTAINER.github.toLowerCase()
+    ? maintainerRef
+    : { '@type': 'Person', name: handle, url: `https://github.com/${handle}` };
+}
+
+/** Mustlist as an entity: what it is, where else it lives, and who made it. */
+export function libraryOrganizationJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    ...publisherRef,
+    description: SITE_PITCH,
+    sameAs: [REPO_URL, NPM_URL],
+    founder: maintainerRef,
+  };
+}
+
 /** Serialise JSON-LD safely for a <script> tag (escape `<` as recommended by Next.js). */
 export function jsonLdString(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\' + 'u003c');
@@ -100,11 +136,7 @@ export function techArticleJsonLd(card: CardJSON) {
     description: card.summary,
     url: `${LIBRARY_URL}/${card.id}`,
     mainEntityOfPage: `${LIBRARY_URL}/${card.id}`,
-    author: card.authors.map((handle) => ({
-      '@type': 'Person',
-      name: handle,
-      url: `https://github.com/${handle}`,
-    })),
+    author: card.authors.map(authorJsonLd),
     ...(card.last_verified ? { dateModified: card.last_verified } : {}),
     about: [topicTitle(card.topic), ...card.stack.map((slug) => stackTitle(slug))].map((name) => ({
       '@type': 'Thing',
@@ -113,7 +145,7 @@ export function techArticleJsonLd(card: CardJSON) {
     version: card.card_version,
     isAccessibleForFree: true,
     license: LICENSE_CONTENT_URL,
-    publisher: { '@type': 'Organization', name: SITE_NAME, url: LIBRARY_URL },
+    publisher: publisherRef,
   };
 }
 
@@ -127,7 +159,15 @@ export function collectionJsonLd(
     '@type': 'CollectionPage',
     name,
     url,
-    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
+    // The library is a website of its own under /library. The domain's home page names its
+    // own WebSite (the portfolio), so this one must not claim the domain root's URL.
+    isPartOf: {
+      '@type': 'WebSite',
+      '@id': LIBRARY_SITE_ID,
+      name: SITE_NAME,
+      url: LIBRARY_URL,
+      publisher: { '@id': LIBRARY_ORG_ID },
+    },
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: cards.map((card, index) => ({

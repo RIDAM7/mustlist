@@ -4,7 +4,7 @@ Reviewed "build it properly" cards for AI coding agents: the must-haves you forg
 
 > Context7 tells your agent the current API. Mustlist tells it what to build, and what you forgot to ask for.
 
-**Live at [ridamagrawal.com/library](https://ridamagrawal.com/library)** with 5 verified cards: auth, rate limiting, payment webhooks, file uploads and caching, for Next.js with Postgres or S3. More are coming; [request one](https://github.com/RIDAM7/mustlist/discussions/categories/requests).
+**Live at [ridamagrawal.com/library](https://ridamagrawal.com/library)** with verified cards for auth, payment webhooks, file uploads, caching, background jobs, multi-tenancy and more, on Next.js, Express, Node and Astro, with Postgres, MongoDB or S3. More are coming; [request one](https://github.com/RIDAM7/mustlist/discussions/categories/requests).
 
 ## What is a card?
 
