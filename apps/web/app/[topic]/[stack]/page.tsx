@@ -9,11 +9,10 @@ import {
   cardBreadcrumbs,
   cardPageTitle,
   isIndexable,
-  robotsFor,
+  pageMetadata,
   techArticleJsonLd,
   truncate,
 } from '@/lib/seo';
-import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
 
 export function generateStaticParams() {
   return getIndex().map(({ id }) => splitId(id));
@@ -29,16 +28,14 @@ export async function generateMetadata({
   const { topic, stack } = await params;
   const card = getCard(`${topic}/${stack}`);
   if (!card) return {};
-  const url = `${LIBRARY_URL}/${card.id}`;
-  const description = truncate(card.summary, 155);
-  return {
-    title: { absolute: cardPageTitle(card) },
-    description,
-    alternates: { canonical: url },
-    robots: robotsFor(isIndexable(card.status)),
-    openGraph: { type: 'article', title: card.title, description, url, siteName: SITE_NAME },
-    twitter: { card: 'summary', title: card.title, description },
-  };
+  return pageMetadata({
+    path: `/${card.id}`,
+    title: cardPageTitle(card),
+    shareTitle: card.title,
+    description: truncate(card.summary, 155),
+    article: { lastVerified: card.last_verified },
+    indexable: isIndexable(card.status),
+  });
 }
 
 export default async function CardPage({ params }: PageProps<'/[topic]/[stack]'>) {

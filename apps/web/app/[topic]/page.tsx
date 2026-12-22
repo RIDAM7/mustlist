@@ -19,7 +19,14 @@ import { approvalCount, countComments, proposalsForTopic, requestsForTopic } fro
 import { loadCommunity } from '@/lib/community/load';
 import { getCard, getIndex, getTopics } from '@/lib/data';
 import { formatDate, formatShortDate } from '@/lib/format';
-import { breadcrumbJsonLd, collectionJsonLd, isIndexable, robotsFor, truncate } from '@/lib/seo';
+import {
+  breadcrumbJsonLd,
+  collectionJsonLd,
+  isIndexable,
+  pageMetadata,
+  topicDescription,
+  truncate,
+} from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
 import {
   CARD_STATUS,
@@ -49,13 +56,16 @@ export async function generateMetadata({ params }: PageProps<'/[topic]'>): Promi
   const { topic } = await params;
   const cards = topicCards(topic);
   if (cards.length === 0) return {};
-  return {
-    title: { absolute: `${topicName(topic)}: build it properly | ${SITE_NAME}` },
-    description: `Reviewed cards for building ${topicName(topic).toLowerCase()} properly, by stack.`,
-    alternates: { canonical: `${LIBRARY_URL}/${topic}` },
+  return pageMetadata({
+    path: `/${topic}`,
+    title: `${topicName(topic)}: build it properly | ${SITE_NAME}`,
+    description: topicDescription(
+      topic,
+      cards.map((card) => card.id.split('/')[1] ?? ''),
+    ),
     // A topic page is only worth indexing once it has a reviewed card.
-    robots: robotsFor(cards.some((card) => isIndexable(card.status))),
-  };
+    indexable: cards.some((card) => isIndexable(card.status)),
+  });
 }
 
 /** Every stack for one feature, plus what people are asking for. */

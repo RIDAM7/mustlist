@@ -1,15 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/icons';
+import { JsonLd } from '@/components/json-ld';
+import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { Pill } from '@/components/ui';
 
-export const metadata: Metadata = {
-  title: { absolute: `How it works | ${SITE_NAME}` },
+export const metadata: Metadata = pageMetadata({
+  path: '/how-it-works',
+  title: `How it works | ${SITE_NAME}`,
   description: 'From a missing card to a verified one: request, proposal, checks, review, accept.',
-  alternates: { canonical: `${LIBRARY_URL}/how-it-works` },
-};
+});
 
 const NODES = [
   {
@@ -119,6 +121,12 @@ const STATUSES: { label: string; pills: [string, string][] }[] = [
 export default function HowItWorksPage() {
   return (
     <div className="wrap pb-24 pt-10 md:pt-14">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Library', url: LIBRARY_URL },
+          { name: 'How it works', url: `${LIBRARY_URL}/how-it-works` },
+        ])}
+      />
       <h1 className="t-h1 max-md:text-[30px] max-md:leading-9">How it works</h1>
       <p className="t-lead muted mt-2 max-md:text-base">From a missing card to a verified one.</p>
 

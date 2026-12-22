@@ -3,7 +3,7 @@ import { BASE_PATH, LICENSE_CONTENT_URL } from '@/lib/site';
 
 const CODE_LICENSE_URL = 'https://opensource.org/license/mit';
 /** The domain's privacy page, on the portfolio: one page for the site and the library. */
-const PRIVACY_URL = 'https://ridamagrawal.com/privacy';
+const PRIVACY_URL = 'https://ridamagrawal.com/privacy/';
 
 /** Small and quiet: How it works, Activity, About, Connect, llms.txt, API, licences. */
 export function Footer() {

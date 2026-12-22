@@ -9,7 +9,13 @@ import { requestProposalMeta, requestsForStack } from '@/lib/community';
 import { loadCommunity } from '@/lib/community/load';
 import { getIndex, getStacks, splitId } from '@/lib/data';
 import { formatDate } from '@/lib/format';
-import { breadcrumbJsonLd, collectionJsonLd, isIndexable, robotsFor } from '@/lib/seo';
+import {
+  breadcrumbJsonLd,
+  collectionJsonLd,
+  isIndexable,
+  pageMetadata,
+  stackDescription,
+} from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
 import { CARD_STATUS, REQUEST_STATUS } from '@/lib/status';
 import { topicName } from '@/lib/topics';
@@ -33,12 +39,15 @@ export async function generateMetadata({
   const { stack } = await params;
   const cards = stackCards(stack);
   if (cards.length === 0) return {};
-  return {
-    title: { absolute: `${stackTitle(stack)}: build it properly | ${SITE_NAME}` },
-    description: `Reviewed cards for features built with ${stackTitle(stack)}.`,
-    alternates: { canonical: `${LIBRARY_URL}/stacks/${stack}` },
-    robots: robotsFor(cards.some((card) => isIndexable(card.status))),
-  };
+  return pageMetadata({
+    path: `/stacks/${stack}`,
+    title: `${stackTitle(stack)}: build it properly | ${SITE_NAME}`,
+    description: stackDescription(
+      stack,
+      cards.map((card) => card.topic),
+    ),
+    indexable: cards.some((card) => isIndexable(card.status)),
+  });
 }
 
 /** Everything for one stack. */

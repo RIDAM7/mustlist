@@ -5,15 +5,16 @@ import { StacksGrid, type StackTile } from '@/components/stacks-grid';
 import { Crumbs } from '@/components/ui';
 import { loadCommunity } from '@/lib/community/load';
 import { getIndex, getStacks } from '@/lib/data';
-import { breadcrumbJsonLd } from '@/lib/seo';
+import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
 import { stackParts } from '@/lib/topics';
 
-export const metadata: Metadata = {
-  title: { absolute: `Stacks | ${SITE_NAME}` },
-  description: 'Every stack with cards, and the stacks people are asking for.',
-  alternates: { canonical: `${LIBRARY_URL}/stacks` },
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/stacks',
+  title: `Stacks | ${SITE_NAME}`,
+  description:
+    'Every stack with reviewed cards for AI coding agents, such as Next.js + Postgres, and the stacks people are asking for.',
+});
 
 /** Index of stacks: those with cards, then those only requested. */
 export default async function StacksPage() {

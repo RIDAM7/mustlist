@@ -1,19 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
+import { JsonLd } from '@/components/json-ld';
 import { Avatar, EmptyState, Pill, SampleBadge } from '@/components/ui';
 import { describeTarget, getProposal, listActivity, type ActivityEvent } from '@/lib/community';
 import { loadCommunity } from '@/lib/community/load';
 import { getIndex } from '@/lib/data';
 import { compactAge, formatDate } from '@/lib/format';
+import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
 import { CARD_STATUS, PROPOSAL_STATUS } from '@/lib/status';
 
-export const metadata: Metadata = {
-  title: { absolute: `Activity | ${SITE_NAME}` },
+export const metadata: Metadata = pageMetadata({
+  path: '/activity',
+  title: `Activity | ${SITE_NAME}`,
   description: 'Cards verified or re-checked recently, and the latest requests and proposals.',
-  alternates: { canonical: `${LIBRARY_URL}/activity` },
-};
+});
 
 const VERB: Record<ActivityEvent['verb'], string> = {
   opened: 'opened',
@@ -35,6 +37,12 @@ export default async function ActivityPage() {
 
   return (
     <div className="wrap pb-24 pt-10">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Library', url: LIBRARY_URL },
+          { name: 'Activity', url: `${LIBRARY_URL}/activity` },
+        ])}
+      />
       <h1 className="t-h2 text-[28px] leading-9">Activity</h1>
 
       <section className="mt-8 max-w-[760px]">

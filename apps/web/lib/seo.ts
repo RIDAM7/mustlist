@@ -3,6 +3,7 @@ import { MAINTAINER, NPM_URL, PUBLIC_STATUSES, type Status } from '@mustlist/sch
 import type { CardIndexEntry, CardJSON } from '@mustlist/schema/types';
 import { stackTitle, topicTitle } from '@mustlist/schema/site';
 import { LIBRARY_URL, LICENSE_CONTENT_URL, REPO_URL, SITE_NAME, SITE_PITCH } from './site';
+import { stackName, topicName } from './topics';
 
 /** Only verified and stale cards may be indexed; drafts and proposals are `noindex, follow`. */
 export function isIndexable(status: Status): boolean {
@@ -44,7 +45,8 @@ export function indexablePages(index: readonly CardIndexEntry[]): IndexablePage[
 }
 
 export function robotsFor(indexable: boolean): Metadata['robots'] {
-  return indexable ? { index: true, follow: true } : { index: false, follow: true };
+  // `index, follow` is the default; large image previews are not, and Discover needs them.
+  return indexable ? { 'max-image-preview': 'large' } : { index: false, follow: true };
 }
 
 /** Cut text at a word boundary so it fits `max` characters. */
@@ -54,15 +56,90 @@ export function truncate(text: string, max: number): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 0)).replace(/[\s,.;:]+$/, '')}…`;
 }
 
+/** The most characters a search result shows of a title and of a description. */
+export const TITLE_MAX = 60;
+export const DESCRIPTION_MAX = 160;
+
+/** The card people see when a library link is shared (`public/og-image.png`). */
+const SHARE_IMAGE = {
+  url: `${LIBRARY_URL}/og-image.png`,
+  width: 1200,
+  height: 630,
+  alt: `${SITE_NAME}. ${SITE_PITCH}`,
+};
+
 /**
- * `{title} — verified best practices | Mustlist` for reviewed cards, trimmed to stay
- * near 60 characters. Unreviewed cards never claim to be verified.
+ * The head of an indexable page. Next.js replaces a parent's `openGraph` whole rather
+ * than merging it, so every page builds its full set here and none can miss a tag.
  */
-export function cardPageTitle(card: Pick<CardJSON, 'title' | 'status'>): string {
+export function pageMetadata(page: {
+  /** Relative to /library: '' for the home page, else '/about'. */
+  path: string;
+  title: string;
+  description: string;
+  /** The title on a share card, where the site name has its own line. */
+  shareTitle?: string;
+  /** Set on a card: when it was last verified, as its JSON-LD and the sitemap say. */
+  article?: { lastVerified: string | null };
+  indexable?: boolean;
+}): Metadata {
+  const url = `${LIBRARY_URL}${page.path}`;
+  const { description } = page;
+  const title = page.shareTitle ?? page.title.replace(` | ${SITE_NAME}`, '');
+  return {
+    title: { absolute: page.title },
+    description,
+    alternates: { canonical: url },
+    robots: robotsFor(page.indexable ?? true),
+    openGraph: {
+      ...(page.article
+        ? { type: 'article', modifiedTime: page.article.lastVerified ?? undefined }
+        : { type: 'website' }),
+      title,
+      description,
+      url,
+      siteName: SITE_NAME,
+      images: [SHARE_IMAGE],
+    },
+    twitter: { card: 'summary_large_image', title, description, images: [SHARE_IMAGE] },
+  };
+}
+
+/** "a, b and c" from the first `max` items, or "a, b, c and more" when there are others. */
+function listOf(items: string[], max: number): string {
+  const shown = items.slice(0, max);
+  if (items.length > max) return `${shown.join(', ')} and more`;
+  return shown.length < 2
+    ? shown.join('')
+    : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+}
+
+export function topicDescription(topic: string, stacks: string[]): string {
+  return truncate(
+    `${topicName(topic)}, built properly by your AI coding agent: must-haves, decisions, options and checks for ${listOf(stacks.map(stackName), 2)}.`,
+    DESCRIPTION_MAX,
+  );
+}
+
+export function stackDescription(stack: string, topics: string[]): string {
+  return truncate(
+    `Must-haves, decisions and checks for AI agents building with ${stackName(stack)}: ${listOf(topics.map(topicName), 3)}.`,
+    DESCRIPTION_MAX,
+  );
+}
+
+/**
+ * The first of these that fits a search result: `{title} — verified best practices |
+ * Mustlist` for reviewed cards, `{title} | Mustlist`, `{title}`, then the topic and stack
+ * by name. Unreviewed cards never claim to be verified.
+ */
+export function cardPageTitle(card: Pick<CardJSON, 'id' | 'topic' | 'title' | 'status'>): string {
   const candidates = isIndexable(card.status)
     ? [`${card.title} — verified best practices | ${SITE_NAME}`, `${card.title} | ${SITE_NAME}`]
     : [`${card.title} | ${SITE_NAME}`];
-  return candidates.find((title) => title.length <= 60) ?? card.title;
+  const byName = `${topicName(card.topic)} for ${stackTitle(card.id.split('/')[1] ?? '')}`;
+  candidates.push(card.title, `${byName} | ${SITE_NAME}`);
+  return candidates.find((title) => title.length <= TITLE_MAX) ?? byName;
 }
 
 /** Mustlist's own node. Every page names it as publisher by this `@id`; the home page describes it. */

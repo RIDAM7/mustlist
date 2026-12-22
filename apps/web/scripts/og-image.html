@@ -1,0 +1,68 @@
+<!doctype html>
+<!--
+  Source of public/og-image.png, the card shown when a library link is shared.
+  To redraw it, screenshot this file at 1200 by 630:
+    chrome --headless --window-size=1200,630 --screenshot=../public/og-image.png og-image.html
+-->
+<meta charset="utf-8" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=block"
+/>
+<style>
+  body {
+    box-sizing: border-box;
+    width: 1200px;
+    height: 630px;
+    margin: 0;
+    padding: 72px 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #f2f4f7;
+    color: #0c0e13;
+    font-family: Geist, sans-serif;
+    overflow: hidden;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 40px;
+    font-weight: 600;
+  }
+  .brand span {
+    width: 104px;
+    height: 46px;
+    background: url(../app/icon.png) center / 126px;
+    mix-blend-mode: multiply;
+  }
+  h1 {
+    margin: 0 0 28px;
+    font-size: 84px;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    font-weight: 600;
+  }
+  p {
+    margin: 0;
+    max-width: 940px;
+    font-size: 33px;
+    line-height: 1.36;
+    color: #434b58;
+  }
+  footer {
+    font-size: 27px;
+    font-weight: 500;
+    color: #2b44bf;
+  }
+</style>
+<div class="brand"><span></span>Mustlist</div>
+<div>
+  <h1>Build features right<br />with your AI agent</h1>
+  <p>
+    Reviewed cards for AI coding agents: what to build, what you forgot to ask for, and how to check
+    it.
+  </p>
+</div>
+<footer>ridamagrawal.com/library</footer>

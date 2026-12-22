@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InfoPage, InfoSection } from '@/components/info-page';
-import { LIBRARY_URL, LICENSE_CONTENT_URL, REPO_URL, SITE_NAME } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
+import { LICENSE_CONTENT_URL, REPO_URL, SITE_NAME } from '@/lib/site';
 
 const intro = `${SITE_NAME} is a free, open library of reviewed "build it properly" cards that AI coding agents read before they write code.`;
 
-export const metadata: Metadata = {
-  title: { absolute: `About | ${SITE_NAME}` },
+export const metadata: Metadata = pageMetadata({
+  path: '/about',
+  title: `About | ${SITE_NAME}`,
   description: intro,
-  alternates: { canonical: `${LIBRARY_URL}/about` },
-};
+});
 
 export default function AboutPage() {
   return (

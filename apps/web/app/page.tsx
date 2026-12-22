@@ -13,16 +13,21 @@ import { countComments, mostWanted, requestProposalMeta } from '@/lib/community'
 import { loadCommunity } from '@/lib/community/load';
 import { getIndex, getStacks, getTopics } from '@/lib/data';
 import { formatShortDate } from '@/lib/format';
-import { breadcrumbJsonLd, collectionJsonLd, libraryOrganizationJsonLd } from '@/lib/seo';
+import {
+  breadcrumbJsonLd,
+  collectionJsonLd,
+  libraryOrganizationJsonLd,
+  pageMetadata,
+} from '@/lib/seo';
 import { LIBRARY_URL, SITE_NAME, SITE_PITCH, SITE_TAGLINE } from '@/lib/site';
 import { CARD_STATUS, REQUEST_STATUS } from '@/lib/status';
 import { topicLine, topicName } from '@/lib/topics';
 
-export const metadata: Metadata = {
-  title: { absolute: `${SITE_NAME}: ${SITE_TAGLINE}` },
+export const metadata: Metadata = pageMetadata({
+  path: '',
+  title: `${SITE_NAME}: ${SITE_TAGLINE}`,
   description: SITE_PITCH,
-  alternates: { canonical: LIBRARY_URL },
-};
+});
 
 const stackOf = (card: CardIndexEntry) => card.id.split('/')[1] ?? '';
 
