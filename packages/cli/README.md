@@ -28,7 +28,7 @@ claude mcp add --transport stdio mustlist -- npx -y mustlist mcp
 
 It fetches the latest cards once a day (one request, cached for 24 hours), so new and updated cards arrive without a package update. If the network fails it uses the cache, then the cards bundled in this package. Add `--offline` to use only the bundled cards.
 
-Setup for Cursor, VS Code, Codex CLI and Windsurf: [ridamagrawal.com/library/connect](https://ridamagrawal.com/library/connect?tab=mcp).
+Setup for Grok Build (formerly Cursor), VS Code, Codex CLI and Windsurf: [ridamagrawal.com/library/connect](https://ridamagrawal.com/library/connect?tab=mcp).
 
 | Tool              | Returns                                                                                        |
 | ----------------- | ---------------------------------------------------------------------------------------------- |

@@ -38,7 +38,7 @@ claude mcp add --transport http mustlist https://ridamagrawal.com/library/mcp
 /plugin install mustlist@mustlist
 ```
 
-Setup for Cursor, VS Code, Codex CLI and Windsurf is on the [Connect page](https://ridamagrawal.com/library/connect?tab=mcp). The server has four tools:
+Setup for Grok Build (formerly Cursor), VS Code, Codex CLI and Windsurf is on the [Connect page](https://ridamagrawal.com/library/connect?tab=mcp). The server has four tools:
 
 | Tool              | What it returns                                                                                |
 | ----------------- | ---------------------------------------------------------------------------------------------- |

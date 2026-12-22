@@ -1,12 +1,14 @@
 /**
  * Setup for each MCP client, shared by the Connect page and `mustlist init`.
  * Pure data, safe to import in browser code. Checked against each client's
- * official docs on 2026-11-15; formats change, so re-check before editing.
+ * official docs on 2026-11-15 (Grok Build on 2026-12-22); formats change, so
+ * re-check before editing.
  */
 
 export const NPX_ARGS = ['-y', 'mustlist', 'mcp'] as const;
 
 export interface ClientSetup {
+  /** `cursor` is Grok Build: the product was renamed, its `.cursor` folder was not. */
   id: 'claude' | 'cursor' | 'vscode' | 'codex' | 'windsurf';
   name: string;
   /** Where the snippet goes: a terminal, or a config file path. */
@@ -34,12 +36,12 @@ export function clientSetups(url: string, name = 'mustlist'): ClientSetup[] {
     },
     {
       id: 'cursor',
-      name: 'Cursor',
+      name: 'Grok Build',
       where: '.cursor/mcp.json (or ~/.cursor/mcp.json for every project)',
       language: 'json',
       remote: json({ mcpServers: { [name]: { url } } }),
       local: json({ mcpServers: { [name]: { command, args } } }),
-      docs: 'https://cursor.com/docs/context/mcp',
+      docs: 'https://docs.grok.com/build/agents-window/mcp',
     },
     {
       id: 'vscode',

@@ -72,6 +72,12 @@ function McpPanel({ mcpUrl }: { mcpUrl: string }) {
         ))}
       </div>
       <Snippet label={setup.where} value={setup.remote} />
+      {setup.id === 'cursor' && (
+        <p className="t-sm subtle">
+          Grok Build is the new name for Cursor. It still reads the{' '}
+          <code className="mono">.cursor</code> folder.
+        </p>
+      )}
       {setup.id === 'claude' && (
         <details className="t-sm">
           <summary className="muted cursor-pointer">
