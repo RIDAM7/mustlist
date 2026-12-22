@@ -3,13 +3,32 @@
  * would ship with a fault search engines or share cards would show (lib/page-check).
  * It reads the HTML that was built, not the code that should have built it.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { getIndex } from '@/lib/data';
 import { checkPages } from '@/lib/page-check';
 import { indexablePages } from '@/lib/seo';
 
-const APP = '.next/server/app';
-const read = (file: string) => readFileSync(`${APP}/${file}`, 'utf8');
+const SERVER = '.next/server';
+
+/**
+ * Built files by public name (`auth/nextjs-postgres.html`). A plain build keeps them in
+ * `app/`; with a deployment adapter, as on Vercel, Next.js moves them to
+ * `route-cache/<kind>/<hash of the route>/$/`.
+ */
+const files = new Map(
+  readdirSync(SERVER, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll('\\', '/'))
+    .flatMap((file) => {
+      const name = file.match(/^(?:app|route-cache\/[^/]+\/[^/]+\/\$)\/(.+\.(?:html|body))$/)?.[1];
+      return name ? [[name, file] as const] : [];
+    }),
+);
+
+function read(name: string): string {
+  const file = files.get(name);
+  if (!file) throw new Error(`check-pages: the build has no ${name} in ${SERVER}`);
+  return readFileSync(`${SERVER}/${file}`, 'utf8');
+}
 
 const pages = indexablePages(getIndex()).map(({ path }) => ({
   path,
