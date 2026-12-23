@@ -182,6 +182,7 @@ versions:
     notes:
       - "`EXCLUDE USING gist (requester_id WITH =, period WITH &&) WHERE (…)` needs the btree_gist extension for `=` on uuid or integer columns; it is trusted, so a user with CREATE on the database can add it."
       - "A conflicting insert raises 23P01 exclusion_violation, not 23505 unique_violation; map both to 409."
+      - "Two such inserts at the same instant can deadlock: after deadlock_timeout (1 s by default) one fails with 40P01 instead. `INSERT … ON CONFLICT DO NOTHING` avoids it: no returned row means an overlap, so answer 409."
       - "18+ adds `UNIQUE (requester_id, period WITHOUT OVERLAPS)`, but UNIQUE takes no WHERE clause, so overlap limited to pending and approved rows still needs EXCLUDE."
     docs: https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION
   - package: drizzle-orm
@@ -331,7 +332,7 @@ Costs are mostly storage: one small history row per transition, plus notificatio
 
 ## Common mistakes
 
-- Mapping only 23505 to 409, so an exclusion violation (23P01) on a double submit surfaces as a 500.
+- Mapping only 23505 to 409, so an exclusion violation (23P01) on a double submit surfaces as a 500. So does the deadlock (40P01) that two submits at the same instant can cause.
 - Keeping an approved status after the request is edited, so what was approved is not what happens.
 - Treating the end date as inclusive in one check and exclusive in another (a bare `daterange(a, b)` is `[)`), so a one-day request overlaps nothing or blocks the next day.
 - Notifying everyone who holds the approve permission instead of the assigned approvers, so reviewers learn to ignore the alerts.
