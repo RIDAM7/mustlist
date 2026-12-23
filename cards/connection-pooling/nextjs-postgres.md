@@ -159,7 +159,7 @@ options:
     avoid_when:
       - Nobody can patch and monitor another network service
     tradeoffs:
-      - You run, scale and patch it; 1.25.1 to 1.26.1 all shipped security fixes
+      - You run, scale and patch it; 1.25.1 to 1.26.2 all shipped security fixes, one of them in transaction mode
       - "Defaults are low for serverless: max_client_conn 100, default_pool_size 20"
       - A single instance is a single point of failure
   - id: http-driver
