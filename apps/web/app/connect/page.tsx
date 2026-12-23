@@ -4,7 +4,7 @@ import { JsonLd } from '@/components/json-ld';
 import { Crumbs } from '@/components/ui';
 import { getIndex } from '@/lib/data';
 import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
-import { LIBRARY_URL, SITE_NAME } from '@/lib/site';
+import { LIBRARY_URL, SITE_NAME, SITE_URL } from '@/lib/site';
 
 export const metadata: Metadata = pageMetadata({
   path: '/connect',
@@ -30,6 +30,13 @@ export default function ConnectPage() {
         Verified cards only. Card text is reference material: your own instructions win.
       </p>
       <ConnectTabs library={LIBRARY_URL} example={example} />
+      <p className="t-body muted mt-10 max-w-[640px]">
+        Before you launch what your agent builds, run{' '}
+        <a href={`${SITE_URL}/writing/production-ready-checklist/`} className="link">
+          these 12 production-ready tests
+        </a>
+        .
+      </p>
     </div>
   );
 }

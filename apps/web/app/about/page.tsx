@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { InfoPage, InfoSection } from '@/components/info-page';
 import { pageMetadata } from '@/lib/seo';
-import { LICENSE_CONTENT_URL, REPO_URL, SITE_NAME } from '@/lib/site';
+import { LICENSE_CONTENT_URL, REPO_URL, SITE_NAME, SITE_URL } from '@/lib/site';
 
 const intro = `${SITE_NAME} is a free, open library of reviewed "build it properly" cards that AI coding agents read before they write code.`;
 
@@ -26,6 +26,13 @@ export default function AboutPage() {
           Each card covers one feature on one stack. It lists the must-haves people forget, the
           questions to ask before building, the options with &ldquo;best fit when&rdquo;, version
           gotchas linked to the official docs, and checks that prove the result is right.
+        </p>
+        <p>
+          To see 12 tests from these cards run on a demo app with planted bugs, read{' '}
+          <a href={`${SITE_URL}/writing/production-ready-checklist/`}>
+            Production-ready checklist: 12 launch tests
+          </a>
+          .
         </p>
       </InfoSection>
 
