@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { MAINTAINER, NPM_URL, PUBLIC_STATUSES, type Status } from '@mustlist/schema/constants';
 import type { CardIndexEntry, CardJSON } from '@mustlist/schema/types';
 import { stackTitle, topicTitle } from '@mustlist/schema/site';
+import { SEARCH_HEADS } from './search-heads';
 import { LIBRARY_URL, LICENSE_CONTENT_URL, REPO_URL, SITE_NAME, SITE_PITCH } from './site';
 import { stackName, topicName } from './topics';
 
@@ -129,17 +130,26 @@ export function stackDescription(stack: string, topics: string[]): string {
 }
 
 /**
- * The first of these that fits a search result: `{title} — verified best practices |
- * Mustlist` for reviewed cards, `{title} | Mustlist`, `{title}`, then the topic and stack
- * by name. Unreviewed cards never claim to be verified.
+ * A card's page title: its search title when it has one, with `| Mustlist` when that fits.
+ * Otherwise the first of these that fits a search result: `{title} — verified best
+ * practices | Mustlist` for reviewed cards, `{title} | Mustlist`, `{title}`, then the topic
+ * and stack by name. Unreviewed cards never claim to be verified.
  */
 export function cardPageTitle(card: Pick<CardJSON, 'id' | 'topic' | 'title' | 'status'>): string {
-  const candidates = isIndexable(card.status)
-    ? [`${card.title} — verified best practices | ${SITE_NAME}`, `${card.title} | ${SITE_NAME}`]
-    : [`${card.title} | ${SITE_NAME}`];
+  const search = SEARCH_HEADS[card.id]?.title;
+  const candidates = search
+    ? [`${search} | ${SITE_NAME}`, search]
+    : isIndexable(card.status)
+      ? [`${card.title} — verified best practices | ${SITE_NAME}`, `${card.title} | ${SITE_NAME}`]
+      : [`${card.title} | ${SITE_NAME}`];
   const byName = `${topicName(card.topic)} for ${stackTitle(card.id.split('/')[1] ?? '')}`;
   candidates.push(card.title, `${byName} | ${SITE_NAME}`);
   return candidates.find((title) => title.length <= TITLE_MAX) ?? byName;
+}
+
+/** A card's meta description: its search description, else its summary cut to fit. */
+export function cardPageDescription(card: Pick<CardJSON, 'id' | 'summary'>): string {
+  return SEARCH_HEADS[card.id]?.description ?? truncate(card.summary, 155);
 }
 
 /** Mustlist's own node. Every page names it as publisher by this `@id`; the home page describes it. */

@@ -99,12 +99,12 @@ describe('page metadata', () => {
 
   it('falls back to the topic and stack when a card title is too long to show', () => {
     const card = {
-      id: 'slash-commands/discordjs',
+      id: 'slash-commands/express',
       topic: 'slash-commands',
       status: 'verified' as const,
     };
     expect(cardPageTitle({ ...card, title: 'x'.repeat(61) })).toBe(
-      'Discord slash commands for discord.js | Mustlist',
+      'Discord slash commands for Express | Mustlist',
     );
     expect(cardPageTitle({ ...card, title: 'x'.repeat(60) })).toBe('x'.repeat(60));
   });

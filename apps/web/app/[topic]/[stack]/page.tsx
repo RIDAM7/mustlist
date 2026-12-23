@@ -7,11 +7,11 @@ import { loadCard } from '@/lib/load-card';
 import {
   breadcrumbJsonLd,
   cardBreadcrumbs,
+  cardPageDescription,
   cardPageTitle,
   isIndexable,
   pageMetadata,
   techArticleJsonLd,
-  truncate,
 } from '@/lib/seo';
 
 export function generateStaticParams() {
@@ -32,7 +32,7 @@ export async function generateMetadata({
     path: `/${card.id}`,
     title: cardPageTitle(card),
     shareTitle: card.title,
-    description: truncate(card.summary, 155),
+    description: cardPageDescription(card),
     article: { lastVerified: card.last_verified },
     indexable: isIndexable(card.status),
   });
