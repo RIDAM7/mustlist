@@ -79,8 +79,8 @@ checklist:
   - id: lease-recovery
     lens: data
     level: should
-    text: Give started rows a `locked_at` lease; once it expires, let a retry take over and resume from the last committed step with the same downstream keys.
-    why: A function that times out mid-request otherwise leaves the key locked until cleanup.
+    text: Give started rows a `locked_at` lease; once it expires, let a retry resume from the last committed step with the same downstream keys, but only while the provider keeps them (24 hours for Stripe v1).
+    why: A timeout otherwise leaves the key locked until cleanup. Once the provider drops its key, the same call charges again, so look the payment up instead.
   - id: retention-window
     lens: data
     level: must
