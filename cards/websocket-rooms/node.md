@@ -303,6 +303,7 @@ server.on('upgrade', async (req, socket, head) => {
   if (!user) return refuse(socket, 401);
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req, user));
 });
+wss.on('connection', (ws) => ws.on('error', () => ws.terminate())); // or one bad frame ends the process
 wss.on('connection', (ws) => { alive.set(ws, true); ws.on('pong', () => alive.set(ws, true)); });
 const beat = setInterval(() => wss.clients.forEach((ws) => {
   if (!alive.get(ws)) return ws.terminate(); // 'close' runs the cleanup
