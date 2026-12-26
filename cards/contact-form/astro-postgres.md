@@ -50,8 +50,8 @@ checklist:
   - id: honeypot
     lens: security
     level: must
-    text: Add an off-screen honeypot input (aria-hidden, tabindex -1, autocomplete off, not `display:none`); when it is filled, return the normal success and store nothing.
-    why: Bots that get an error or a different response learn to skip the field.
+    text: Add a text input hidden by `display:none` in a stylesheet, named unlike a real field (`contact_ref`, not `company`); if it arrives filled or not at all, store it as suspected spam, answer as usual.
+    why: Browsers fill off-screen inputs, even with `autocomplete="off"`, so a catch can be a customer; bots that get a different answer learn to skip it.
   - id: silent-drops
     lens: security
     level: should
@@ -206,7 +206,7 @@ verify:
   - id: honeypot-silent
     lens: security
     type: integration
-    check: A submission with the honeypot filled gets the same status and body as a real success, stores no lead and sends no email.
+    check: A submission with the honeypot filled, or without the field, gets the same status and body as a real success, is stored as suspected spam, and sends no email, not even from the retry job.
   - id: field-caps
     lens: security
     type: unit
@@ -256,6 +256,8 @@ sources:
   - { title: "Neon serverless 1.2.2 source: HTTP params go through pg's prepareValue (objects become JSON)", url: "https://github.com/neondatabase/serverless/blob/v1.2.2/src/http/index.ts" }
   - { title: "PostgreSQL: Advisory locks (transaction-level locks are held until the transaction ends)", url: "https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS" }
   - { title: "RFC 5321 4.5.3.1.3: 256-octet path limit (a 254-character address)", url: "https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.1.3" }
+  - { title: "Chromium 159 source: autofill skips fields that cannot take focus", url: "https://github.com/chromium/chromium/blob/159.0.8154.113/components/autofill/core/browser/filling/form_filler.cc" }
+  - { title: "Firefox source: autofill skips fields that are not visible", url: "https://github.com/mozilla-firefox/firefox/blob/release/toolkit/components/formautofill/shared/FormAutofillUtils.sys.mjs" }
   - { title: "Resend: Idempotency keys", url: "https://resend.com/docs/dashboard/emails/idempotency-keys" }
   - { title: "Resend: Pricing (free plan: 100 emails a day)", url: "https://resend.com/pricing" }
   - { title: "OWASP Email Validation and Verification Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.html" }
@@ -281,8 +283,8 @@ Only form posts run a function; pages stay on the CDN. The Neon HTTP driver need
 const lockKey = BigInt.asIntN(64, BigInt(`0x${ipHash.slice(0, 16)}`)).toString();
 const [, inserted] = await sql.transaction([ // keep the default Read Committed
   sql`SELECT pg_advisory_xact_lock(${lockKey}::bigint)`,
-  sql`INSERT INTO leads (ip_hash, name, email, message, attribution)
-      SELECT ${ipHash}, ${name}, ${email}, ${message}, ${attribution}::jsonb
+  sql`INSERT INTO leads (ip_hash, name, email, message, attribution, trap)
+      SELECT ${ipHash}, ${name}, ${email}, ${message}, ${attribution}::jsonb, ${trap}
       WHERE (SELECT count(*) FROM leads WHERE ip_hash = ${ipHash}
              AND created_at > now() - interval '1 hour') < 5
       RETURNING id`,
@@ -307,6 +309,7 @@ CREATE TABLE leads (
   email         text NOT NULL CHECK (char_length(email) <= 254),
   message       text NOT NULL CHECK (char_length(message) <= 5000),
   attribution   jsonb,                    -- capped utm_*, referrer, source path
+  trap          text NOT NULL DEFAULT '', -- what the honeypot held; not empty means suspected spam
   ip_hash       text,                     -- HMAC-SHA-256, cleared after e.g. 30 days
   notified_at   timestamptz
 );
