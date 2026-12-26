@@ -57,7 +57,8 @@ checklist:
   - id: classify-by-status
     lens: data
     level: must
-    text: Classify failures by HTTP status and the provider's error type or code, never by matching message text; fail over on 429, 5xx, 529, timeouts and network errors.
+    text: Classify failures by status and error type or code, never by message text; fail over on 429, 5xx, 529, timeouts and network errors, and on 400 to 404, with an alert, only to another provider.
+    why: A wrong key, spent credit or a retired model is one provider's problem, and Claude also answers 400 once a spend limit you set is reached.
   - id: quota-is-not-rate
     lens: data
     level: must
@@ -106,7 +107,7 @@ decisions:
   - id: fallback-triggers
     question: Which failures should move a request to the next model?
     options:
-      - { id: provider-errors-only, label: "Rate limits, 5xx, overload, timeouts and network errors only" }
+      - { id: provider-errors-only, label: "Provider errors only: rate limits, 5xx, overload, timeouts, network, and 400 to 404 if the next provider differs" }
       - { id: bulk-quality-retry, label: "Also invalid output, but only in a bulk lane and at most once" }
     default: provider-errors-only
   - id: quota-split
@@ -211,7 +212,7 @@ verify:
   - id: failover-matrix
     lens: data
     type: unit
-    check: 429, 500, 503, 529, timeouts and network errors move to the next model; 400, 401, 403 and schema validation failures raise without calling another model.
+    check: 429, 500, 503, 529, timeouts and network errors move to the next model; 400 to 404 alert and move only to a model at another provider; schema validation failures raise without calling another model.
   - id: quota-exhausted-skipped
     lens: data
     type: unit
@@ -284,7 +285,7 @@ export async function generate<T>(lane: Lane, req: LlmRequest, schema: z.ZodType
       if (reply.stoppedAtLimit) throw new TruncatedError(model.id); // caller retries once, larger limit
       return schema.parse(reply.json); // a ZodError propagates: no weaker-model fallback
     } catch (err) {
-      if (!isProviderFailure(err)) throw err; // 4xx, auth, truncation and validation errors
+      if (!isProviderFailure(err)) throw err; // truncation, validation, a 4xx with no other provider left
       await quota.noteFailure(model, err); // quota or spend exhausted: capped until reset
     }
   }
@@ -318,6 +319,7 @@ On free tiers the daily request cap, not money, is the binding constraint, and e
 ## Common mistakes
 
 - Two overlapping router implementations, so limits are counted twice or not at all.
+- Switching models in the middle of a streamed answer without clearing what the user has read: two answers end up joined, with no error.
 - Leaving SDK retries on inside a retrying router, multiplying attempts against a per-minute cap.
 - Using `format: "json"` or plain JSON mode without a schema: the reply parses but has the wrong shape.
 - Creating more API keys in one project to "add" quota.
